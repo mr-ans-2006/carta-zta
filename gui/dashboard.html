@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CARTA-ZTA LIVE Console</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background:#0a0a0a; color:#e8e8e8; font-family:"Consolas","Menlo","DejaVu Sans Mono",monospace; }
+  .wrap { max-width:1440px; margin:0 auto; padding:0 14px 90px; }
+
+  /* ---- sticky header: AI status always visible ---- */
+  header { position:sticky; top:0; z-index:50; background:#0d0d0d; border:1px solid #3a3a3a;
+           border-top:none; padding:10px 16px; display:flex; align-items:center; gap:20px; flex-wrap:wrap; }
+  header .title { font-size:22px; font-weight:bold; letter-spacing:1px; white-space:nowrap; }
+  .pill { border:1px solid #3a3a3a; padding:5px 12px; font-size:14px; white-space:nowrap; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:#888; margin-right:7px; }
+  .ok { color:#4ade80; } .bad { color:#f87171; } .warn { color:#fbbf24; }
+  .dot.ok { background:#4ade80; } .dot.bad { background:#f87171; } .dot.warn { background:#fbbf24; }
+  header .meta { color:#8a8a8a; font-size:12.5px; white-space:nowrap; }
+  header .right { margin-left:auto; text-align:right; color:#8a8a8a; font-size:12.5px; }
+
+  .box { border:1px solid #333; padding:14px 16px; margin-top:14px; background:#0d0d0d; }
+  .box h2 { font-size:11.5px; letter-spacing:2px; color:#8a8a8a; font-weight:normal; margin-bottom:12px; }
+  .grid { display:grid; grid-template-columns:300px 1fr; gap:14px; }
+  @media (max-width: 860px) { .grid { grid-template-columns:1fr; } }
+
+  /* ---- user cards ---- */
+  .card { border:1px solid #2c2c2c; border-left:3px solid #555; padding:10px 12px; margin-bottom:10px; }
+  .card .row { display:flex; justify-content:space-between; align-items:baseline; }
+  .card .user { font-size:17px; font-weight:bold; }
+  .card .risk { font-size:21px; font-weight:bold; }
+  .bar { height:5px; background:#1c1c1c; margin:8px 0 6px; }
+  .bar > div { height:100%; transition:width .6s; }
+  .card .feat { color:#8f8f8f; font-size:11.5px; line-height:1.55; }
+  .card .feat b { color:#c9c9c9; font-weight:normal; float:right; }
+
+  /* ---- graph legend chips (no labels drawn on the canvas) ---- */
+  .legend { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+  .lchip { border:1px solid #2c2c2c; padding:4px 10px; font-size:12.5px; color:#bdbdbd; }
+  .lchip .cdot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; }
+  .lchip b { color:#fff; }
+  canvas { width:100%; height:320px; display:block; }
+
+  .log { font-size:12px; line-height:1.7; min-height:190px; }
+  .log .line { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .small { color:#8a8a8a; font-size:12px; line-height:1.7; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; font-size:12.5px; }
+  .chip { border:1px solid #2c2c2c; padding:6px 10px; color:#bdbdbd; }
+  .chip b { color:#fff; }
+
+  /* ---- sticky bottom control bar ---- */
+  .controls { position:fixed; left:0; right:0; bottom:0; z-index:50; background:#0d0d0d;
+              border-top:1px solid #3a3a3a; padding:10px 16px; }
+  .controls .inner { max-width:1440px; margin:0 auto; display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+  button { background:#0d0d0d; color:#e8e8e8; border:1px solid #555; font:inherit; font-size:13.5px;
+           padding:9px 14px; cursor:pointer; }
+  button:hover { border-color:#e8e8e8; }
+  button.attack { border-color:#7f1d1d; color:#fca5a5; }
+  button.attack:hover { border-color:#f87171; }
+  button:disabled { opacity:.45; cursor:wait; }
+  #msg { color:#fbbf24; font-size:12.5px; margin-left:6px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title">CARTA-ZTA LIVE</div>
+  <div class="pill"><span id="aiDot" class="dot"></span><span id="aiText">AI …</span></div>
+  <div class="meta" id="svcText">PEP … · TARGET … · PDP …</div>
+  <div class="right"><span id="clock">--:--:--</span> &nbsp;·&nbsp; decisions: <span id="counts">…</span></div>
+</header>
+
+<div class="wrap">
+  <div class="grid">
+    <div>
+      <div class="box">
+        <h2>[ USER RISK PROFILES ]</h2>
+        <div id="users"><div class="small">No risk data yet. Start services, then run traffic.</div></div>
+      </div>
+      <div class="box">
+        <h2>[ POLICY TIERS ]</h2>
+        <div class="small">
+          &lt; 0.30&nbsp; allow all<br>
+          0.30–0.60&nbsp; step-up on writes (428)<br>
+          0.60–0.80&nbsp; writes + admin denied (403)<br>
+          ≥ 0.80&nbsp; deny all (403)<br>
+          AI heartbeat lost → FAIL-SAFE: reads only
+        </div>
+      </div>
+      <div class="box">
+        <h2>[ LAST BENCHMARK ]</h2>
+        <div class="chips" id="results"><span class="small">No results.json yet — run runner.py once.</span></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="box">
+        <h2>[ RISK OVER TIME — LIVE ]</h2>
+        <div class="legend" id="legend"></div>
+        <canvas id="graph"></canvas>
+      </div>
+      <div class="box">
+        <h2>[ TERMINAL LOG — STREAM ]</h2>
+        <div class="log" id="log">waiting for telemetry…</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="controls">
+  <div class="inner">
+    <button id="btnStart">[ Start Services ]</button>
+    <button id="btnStop">[ Stop Services ]</button>
+    <button id="btnNormal">[ Normal ]</button>
+    <button class="attack" id="btnA1">[ Attack 1 · Enumeration ]</button>
+    <button class="attack" id="btnA2">[ Attack 2 · PrivEsc ]</button>
+    <button class="attack" id="btnA3">[ Attack 3 · Scraping ]</button>
+    <button id="btnPause">[ Pause AI ]</button>
+    <span id="msg"></span>
+  </div>
+</div>
+
+<script>
+/* Fixed identity colour per user — the 3 attackers are all different. */
+const COLORS = { attacker:"#ff5252", mallory:"#ffa726", scraper:"#ba68c8",
+                 alice:"#66bb6a", bob:"#4fc3f7", carol:"#f06292", admin1:"#ffd54f" };
+const FALLBACK = ["#ff5252","#ffa726","#ba68c8","#66bb6a","#4fc3f7","#f06292","#ffd54f"];
+const MAXPTS = 180;               // ~3 minutes at 1 sample/sec
+const history = {};               // user -> [risk,...]
+let paused = false;
+
+function colorFor(u, i){ return COLORS[u] || FALLBACK[i % FALLBACK.length]; }
+function riskColor(r){ return r >= 0.8 ? "#f87171" : r >= 0.6 ? "#fb923c" : r >= 0.3 ? "#facc15" : "#4ade80"; }
+function fmtTime(ts){ return new Date(ts*1000).toTimeString().slice(0,8); }
+
+async function post(url, body){
+  const r = await fetch(url, { method:"POST", headers:{"Content-Type":"application/json"},
+                               body: JSON.stringify(body || {}) });
+  return r.json();
+}
+function say(t){ document.getElementById("msg").textContent = t; }
+async function wire(id, fn){
+  const b = document.getElementById(id);
+  b.addEventListener("click", async () => { b.disabled = true; try { say(await fn()); } finally { b.disabled = false; } });
+}
+wire("btnStart", async () => (await post("/api/control/start_services")).message);
+wire("btnStop",  async () => (await post("/api/control/stop_services")).message);
+wire("btnNormal",async () => (await post("/api/control/traffic", {kind:"normal"})).message);
+wire("btnA1",    async () => (await post("/api/control/traffic", {kind:"enumeration"})).message);
+wire("btnA2",    async () => (await post("/api/control/traffic", {kind:"privilege_escalation"})).message);
+wire("btnA3",    async () => (await post("/api/control/traffic", {kind:"slow_drip_scraping"})).message);
+document.getElementById("btnPause").addEventListener("click", async () => {
+  say((await post("/api/control/pause_ai", {paused: !paused})).message);
+});
+
+function drawGraph(){
+  const cv = document.getElementById("graph");
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== W*dpr || cv.height !== H*dpr) { cv.width = W*dpr; cv.height = H*dpr; }
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const padL = 34, padR = 10, padT = 8, padB = 6;
+  const iw = W - padL - padR, ih = H - padT - padB;
+  const yFor = v => padT + ih * (1 - v);
+
+  /* gridlines + policy tier bands */
+  ctx.font = "10.5px monospace";
+  [0, 0.3, 0.6, 0.8, 1.0].forEach(v => {
+    ctx.strokeStyle = (v === 0.3 || v === 0.6 || v === 0.8) ? "#3d3423" : "#232323";
+    ctx.setLineDash(v === 0 ? [] : [4, 4]);
+    ctx.beginPath(); ctx.moveTo(padL, yFor(v)); ctx.lineTo(W - padR, yFor(v)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#777"; ctx.fillText(v.toFixed(1), 8, yFor(v) + 3);
+  });
+  ctx.fillStyle = "#6b5d3f";
+  ctx.fillText("step-up", padL + 5, yFor(0.3) - 4);
+  ctx.fillText("deny writes", padL + 5, yFor(0.6) - 4);
+  ctx.fillText("deny all", padL + 5, yFor(0.8) - 4);
+
+  /* lines: calm users first, attackers last so they stay on top */
+  const users = Object.keys(history).sort((a, b) =>
+    (history[b][history[b].length-1] || 0) - (history[a][history[a].length-1] || 0)).reverse();
+  users.forEach((u, idx) => {
+    const pts = history[u]; if (!pts || pts.length < 2) return;
+    ctx.strokeStyle = colorFor(u, idx); ctx.lineWidth = 2; ctx.beginPath();
+    pts.forEach((v, i) => {
+      const x = padL + iw * i / (MAXPTS - 1);
+      const y = yFor(Math.min(1, Math.max(0, v)));
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    });
+    ctx.stroke(); ctx.lineWidth = 1;
+  });
+}
+
+async function tick(){
+  let s;
+  try { s = await (await fetch("/api/state")).json(); } catch(e) { return; }
+  document.getElementById("clock").textContent = new Date().toLocaleTimeString();
+
+  paused = s.ai_paused;
+  const dot = document.getElementById("aiDot"), txt = document.getElementById("aiText");
+  document.getElementById("btnPause").textContent = paused ? "[ Resume AI ]" : "[ Pause AI ]";
+  if (paused)                   { dot.className = "dot warn"; txt.innerHTML = '<span class="warn">AI PAUSED</span>'; }
+  else if (s.heartbeat.healthy) { dot.className = "dot ok";   txt.innerHTML = '<span class="ok">AI OK</span>'; }
+  else                          { dot.className = "dot bad";  txt.innerHTML = '<span class="bad">AI DOWN — FAIL-SAFE</span>'; }
+
+  const sv = s.services;
+  document.getElementById("svcText").textContent =
+    "PEP " + (sv.pep?"UP":"down") + " · TARGET " + (sv.target?"UP":"down") + " · PDP " + (sv.pdp?"UP":"down");
+  document.getElementById("counts").textContent =
+    "allow " + s.counts.allow + " · step-up " + s.counts.step_up + " · deny " + s.counts.deny;
+
+  const order = s.users.map(u => u.user_id);
+  s.users.forEach(u => {
+    (history[u.user_id] = history[u.user_id] || []).push(u.risk_score);
+    if (history[u.user_id].length > MAXPTS) history[u.user_id].shift();
+  });
+  Object.keys(history).forEach(u => { if (!order.includes(u)) delete history[u]; });
+
+  document.getElementById("legend").innerHTML = s.users.map((u, i) =>
+    `<span class="lchip"><span class="cdot" style="background:${colorFor(u.user_id, i)}"></span>${u.user_id} <b>${u.risk_score.toFixed(2)}</b></span>`
+  ).join("") || '<span class="small">no users yet</span>';
+
+  const box = document.getElementById("users");
+  if (s.users.length){
+    box.innerHTML = s.users.map((u, i) => {
+      const feats = (u.top_features || []).map(f =>
+        `${f.feature} <b>z=${f.z_score}</b>`).join("<br>") || "—";
+      const c = colorFor(u.user_id, i);
+      return `<div class="card" style="border-left-color:${c}"><div class="row"><span class="user">${u.user_id}</span>` +
+             `<span class="risk" style="color:${riskColor(u.risk_score)}">${u.risk_score.toFixed(2)}</span></div>` +
+             `<div class="bar"><div style="width:${Math.round(u.risk_score*100)}%;background:${c}"></div></div>` +
+             `<div class="feat">${feats}</div></div>`;
+    }).join("");
+  }
+  drawGraph();
+
+  const log = document.getElementById("log");
+  if (s.telemetry.length){
+    log.innerHTML = s.telemetry.slice(-12).map(e => {
+      const d = e.decision || "";
+      const cls = d === "deny" ? "bad" : d === "step_up" ? "warn" : "ok";
+      return `<div class="line">[${fmtTime(e.ts)}] ${e.method} ${e.endpoint} &nbsp;<span class="${cls}">${d.toUpperCase()}</span> &nbsp;user=${e.user_id} &nbsp;status=${e.status}</div>`;
+    }).join("");
+  }
+
+  if (s.results){
+    const r = s.results, a = r.attacks || {};
+    const chip = (k, label) => a[k] ? `<span class="chip">${label}: MTTD <b>${a[k].mttd_seconds}s</b> · risk <b>${a[k].final_risk}</b></span>` : "";
+    document.getElementById("results").innerHTML =
+      chip("enumeration","Enumeration") + chip("privilege_escalation","PrivEsc") + chip("slow_drip_scraping","Scraping") +
+      (r.offline_ml ? `<span class="chip">Offline ML: F1 <b>${r.offline_ml.f1}</b> · AUC <b>${r.offline_ml.roc_auc}</b></span>` : "") +
+      (r.failsafe_passed != null ? `<span class="chip">Fail-safe: <b>${r.failsafe_passed ? "PASSED" : "FAILED"}</b></span>` : "");
+  }
+  if (s.action && s.action.running) say("Running: " + s.action.label + " …");
+}
+setInterval(tick, 1000); tick();
+window.addEventListener("resize", drawGraph);
+</script>
+</body>
+</html>

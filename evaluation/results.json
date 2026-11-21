@@ -1,0 +1,114 @@
+{
+  "generated_at": "2026-11-20T20:58:01-0800",
+  "state_backend": "json-file-fallback",
+  "offline_ml": {
+    "threshold": 0.5,
+    "n_normal": 800,
+    "n_attack": 1200,
+    "precision": 0.967,
+    "recall": 1.0,
+    "f1": 0.9832,
+    "roc_auc": 0.9999,
+    "average_precision": 0.9999,
+    "fpr": 0.0512,
+    "tp": 1200,
+    "fp": 41,
+    "tn": 759,
+    "fn": 0,
+    "roc_auc_isolation_forest": 0.9997,
+    "roc_auc_autoencoder": 1.0
+  },
+  "latency": {
+    "n": 200,
+    "total_p50_ms": 5.883,
+    "total_p95_ms": 10.578,
+    "total_p99_ms": 33.205,
+    "policy_p50_ms": 3.332,
+    "policy_p95_ms": 5.9,
+    "policy_p99_ms": 27.96
+  },
+  "attacks": {
+    "enumeration": {
+      "user": "attacker",
+      "requests": 120,
+      "blocked_or_challenged": 90,
+      "mttd_seconds": 0.302,
+      "mttc_seconds": 0.353,
+      "final_risk": 0.9847,
+      "top_features": [
+        {
+          "feature": "req_rate",
+          "z_score": 374.488,
+          "value": 131.6912
+        },
+        {
+          "feature": "error_ratio",
+          "z_score": 27.502,
+          "value": 1.0
+        },
+        {
+          "feature": "endpoint_entropy",
+          "z_score": 5.404,
+          "value": 0.9938
+        }
+      ]
+    },
+    "privilege_escalation": {
+      "user": "mallory",
+      "requests": 120,
+      "blocked_or_challenged": 117,
+      "mttd_seconds": 0.302,
+      "mttc_seconds": 0.383,
+      "final_risk": 0.9934,
+      "top_features": [
+        {
+          "feature": "req_rate",
+          "z_score": 150.784,
+          "value": 53.5532
+        },
+        {
+          "feature": "error_ratio",
+          "z_score": 27.502,
+          "value": 1.0
+        },
+        {
+          "feature": "endpoint_entropy",
+          "z_score": 5.429,
+          "value": 0.9968
+        }
+      ]
+    },
+    "slow_drip_scraping": {
+      "user": "scraper",
+      "requests": 45,
+      "blocked_or_challenged": 27,
+      "mttd_seconds": 2.913,
+      "mttc_seconds": 2.946,
+      "final_risk": 0.9897,
+      "top_features": [
+        {
+          "feature": "payload_bytes_norm",
+          "z_score": 28.386,
+          "value": 0.9004
+        },
+        {
+          "feature": "error_ratio",
+          "z_score": 27.502,
+          "value": 1.0
+        },
+        {
+          "feature": "endpoint_entropy",
+          "z_score": 5.429,
+          "value": 0.9968
+        }
+      ]
+    }
+  },
+  "failsafe": {
+    "get_user_profile_status": 200,
+    "post_transfer_status": 403,
+    "get_admin_secrets_as_admin_status": 200,
+    "get_admin_secrets_as_user_status": 403,
+    "passed": true
+  }
+}

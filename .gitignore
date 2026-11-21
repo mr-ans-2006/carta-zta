@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+runtime_state/
+ai_engine/artifacts/
+paper/main.pdf
+paper/figures/
+evaluation/*.png
+.DS_Store
