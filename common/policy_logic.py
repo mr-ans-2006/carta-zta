@@ -9,6 +9,8 @@ function over the OPA-compatible HTTP interface when the opa binary is absent.
 import posixpath
 import re
 
+from common.config import RISK_DENY_ALL, RISK_DENY_WRITE, RISK_STEP_UP
+
 
 def normalize_api_path(path: str) -> str:
     collapsed = re.sub(r"/+", "/", path or "/")
@@ -24,7 +26,9 @@ def decide(role: str, method: str, path: str, risk: float, ai_healthy: bool) -> 
     is_write = method in ("POST", "PUT", "PATCH", "DELETE")
 
     if is_public:
-        return {"allow": True, "action": "allow", "reason": "public_route"}
+        if method == "GET":
+            return {"allow": True, "action": "allow", "reason": "public_route"}
+        return {"allow": False, "action": "deny", "reason": "public_get_only"}
 
     if not (is_admin or is_user):
         return {"allow": False, "action": "deny", "reason": "unknown_route_default_deny"}
@@ -42,13 +46,13 @@ def decide(role: str, method: str, path: str, risk: float, ai_healthy: bool) -> 
             return {"allow": True, "action": "allow", "reason": "failsafe_get_allowed"}
         return {"allow": False, "action": "deny", "reason": "failsafe_write_or_admin_denied"}
 
-    if risk >= 0.80:
+    if risk >= RISK_DENY_ALL:
         return {"allow": False, "action": "deny", "reason": "risk_critical_deny_all"}
-    if risk >= 0.60:
+    if risk >= RISK_DENY_WRITE:
         if is_admin or is_write:
             return {"allow": False, "action": "deny", "reason": "risk_high_deny_write_admin"}
         return {"allow": True, "action": "allow", "reason": "risk_high_get_allowed"}
-    if risk >= 0.30:
+    if risk >= RISK_STEP_UP:
         if is_write:
             return {"allow": False, "action": "step_up", "reason": "risk_elevated_step_up_write"}
         return {"allow": True, "action": "allow", "reason": "risk_elevated_get_allowed"}

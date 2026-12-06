@@ -24,6 +24,7 @@ from common.policy_logic import decide as local_decide, normalize_api_path
 
 app = FastAPI(title="CARTA-ZTA PEP Gateway")
 _client = httpx.AsyncClient(timeout=5.0, trust_env=False)
+_bg_tasks: set = set()
 
 
 async def query_pdp(role: str, method: str, path: str, risk: float, ai_healthy: bool) -> dict:
@@ -51,7 +52,9 @@ def _emit_telemetry(user_id: str, role: str, method: str, path: str,
              "endpoint": path, "status": status,
              "payload_bytes": payload_bytes, "decision": action}
     # Asynchronous telemetry push: fire-and-forget, never on the critical path.
-    asyncio.create_task(asyncio.to_thread(state_store.append_telemetry, event))
+    task = asyncio.create_task(asyncio.to_thread(state_store.append_telemetry, event))
+    _bg_tasks.add(task)
+    task.add_done_callback(_bg_tasks.discard)
 
 
 @app.get("/health")
@@ -69,7 +72,7 @@ async def gateway(full_path: str, request: Request):
         return JSONResponse(status_code=400, content={"detail": {"allow": False, "action": "deny", "reason": "invalid_path"}})
 
     user_id, role = "anonymous", "anonymous"
-    is_public = path == "/api/public" or path.startswith("/api/public/")
+    is_public = method == "GET" and (path == "/api/public" or path.startswith("/api/public/"))
 
     if not is_public:
         auth = request.headers.get("authorization", "")
@@ -87,9 +90,13 @@ async def gateway(full_path: str, request: Request):
 
     # Measure state read + PDP query together on the synchronous decision path.
     policy_started = time.perf_counter()
-    risk_entry = state_store.get_risk(user_id) if user_id != "anonymous" else {"risk_score": 0.0}
+    risk_entry = (
+        await asyncio.to_thread(state_store.get_risk, user_id)
+        if user_id != "anonymous"
+        else {"risk_score": 0.0}
+    )
     risk = float(risk_entry.get("risk_score", 0.0))
-    ai_healthy = bool(state_store.get_heartbeat().get("ai_healthy", False))
+    ai_healthy = bool((await asyncio.to_thread(state_store.get_heartbeat)).get("ai_healthy", False))
     decision = await query_pdp(role, method, path, risk, ai_healthy)
     policy_ms = (time.perf_counter() - policy_started) * 1000.0
 

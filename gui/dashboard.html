@@ -365,6 +365,7 @@
   </section>
 </main>
 
+<!--CONTROL_TOKEN-->
 <script>
 let paused = false;
 let techViewOn = false;
@@ -492,10 +493,21 @@ techDetailsBtn.addEventListener("click", () => {
 async function post(url, body) {
   const r = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "X-Control-Token": window.__CARTA_TOKEN__ || ""
+    },
     body: JSON.stringify(body || {})
   });
-  return r.json();
+  let data = {};
+  try { data = await r.json(); } catch (e) {}
+  if (!r.ok) {
+    return {
+      ok: false,
+      message: data.detail || data.message || `Request denied (${r.status})`
+    };
+  }
+  return data;
 }
 
 function say(text) {
@@ -508,7 +520,7 @@ function wire(id, fn, note) {
     btn.disabled = true;
     try {
       const res = await fn();
-      say(note || res.message || "");
+      say(res.ok !== false ? (note || res.message || "") : (res.message || "Action blocked."));
     } catch (e) {
       say("Could not reach the server.");
     } finally {

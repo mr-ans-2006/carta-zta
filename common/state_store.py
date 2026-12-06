@@ -5,26 +5,19 @@ shortcut: JSON file store only (no redis-py client), upgrade to redis-py for mul
 import json
 import os
 import re
-import socket
 import threading
 import time
 from pathlib import Path
+
+from common.config import HEARTBEAT_TTL_SECONDS
 
 ROOT = Path(__file__).resolve().parent.parent
 RUNTIME = ROOT / "runtime_state"
 RISK_DIR = RUNTIME / "risk"
 TELEMETRY = RUNTIME / "telemetry.jsonl"
 HEARTBEAT = RUNTIME / "heartbeat.json"
+MAX_TELEMETRY_BYTES = 5 * 1024 * 1024
 _lock = threading.Lock()
-
-
-def redis_available() -> bool:
-    try:
-        with socket.create_connection(("127.0.0.1", 6379), timeout=0.3) as s:
-            s.sendall(b"PING\r\n")
-            return s.recv(64).startswith(b"+PONG")
-    except OSError:
-        return False
 
 
 BACKEND = "json-file-fallback"
@@ -82,7 +75,7 @@ def set_heartbeat(healthy: bool, attribution_method: str = "") -> None:
     _atomic_write(HEARTBEAT, payload)
 
 
-def get_heartbeat(ttl: float = 10.0) -> dict:
+def get_heartbeat(ttl: float = HEARTBEAT_TTL_SECONDS) -> dict:
     if not HEARTBEAT.exists():
         return {"ai_healthy": False, "timestamp": 0}
     try:
@@ -99,7 +92,10 @@ def get_heartbeat(ttl: float = 10.0) -> dict:
 def append_telemetry(event: dict) -> None:
     RUNTIME.mkdir(parents=True, exist_ok=True)
     with _lock:
-        with TELEMETRY.open("a") as f:
+        if TELEMETRY.exists() and TELEMETRY.stat().st_size > MAX_TELEMETRY_BYTES:
+            lines = TELEMETRY.read_text(encoding="utf-8", errors="replace").splitlines()[-400:]
+            TELEMETRY.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+        with TELEMETRY.open("a", encoding="utf-8") as f:
             f.write(json.dumps(event) + "\n")
 
 

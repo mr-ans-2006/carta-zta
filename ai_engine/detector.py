@@ -23,6 +23,7 @@ import numpy as np
 from ai_engine.features import FEATURE_NAMES, WindowExtractor
 from ai_engine.train import hybrid_scores
 from common import state_store
+from common.config import RISK_STEP_UP
 
 ROOT = Path(__file__).resolve().parent.parent
 TELEMETRY = ROOT / "runtime_state" / "telemetry.jsonl"
@@ -135,7 +136,7 @@ def main() -> None:
                     emas[user] = ema
                     latest[user] = (ema, s_t, x_vec)
                 for user, (ema, s_t, x_vec) in latest.items():
-                    top = attribution(bundle, np.asarray(x_vec, dtype=float), explainer=explainer) if ema > 0.30 else []
+                    top = attribution(bundle, np.asarray(x_vec, dtype=float), explainer=explainer) if ema > RISK_STEP_UP else []
                     state_store.set_risk(user, ema, top, s_t)
         except Exception:
             traceback.print_exc()

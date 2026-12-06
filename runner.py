@@ -13,7 +13,6 @@ Usage (inside the project venv):
 import json
 import shutil
 import signal
-import socket
 import subprocess
 import sys
 import time
@@ -24,13 +23,17 @@ ROOT = Path(__file__).resolve().parent
 RUNTIME = ROOT / "runtime_state"
 LOGS = RUNTIME / "logs"
 
+sys.path.insert(0, str(ROOT))
 
-def port_open(port: int) -> bool:
-    try:
-        with socket.create_connection(("127.0.0.1", port), timeout=0.3):
-            return True
-    except OSError:
-        return False
+from common import state_store
+from common.config import (
+    PDP_PORT,
+    PEP_PORT,
+    TARGET_PORT,
+    USING_DEFAULT_SECRETS,
+    local_ip,
+    port_open,
+)
 
 
 def wait_http(url: str, timeout: float = 30.0) -> bool:
@@ -54,22 +57,19 @@ def start(name: str, args: list, procs: list) -> subprocess.Popen:
     return p
 
 
-def local_ip() -> str:
-    try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(("8.8.8.8", 80))
-        ip = s.getsockname()[0]
-        s.close()
-        return ip
-    except OSError:
-        return "127.0.0.1"
-
-
 def main() -> int:
     # Ensure Ctrl+C works even when launched from a shell that ignores SIGINT.
     signal.signal(signal.SIGINT, signal.default_int_handler)
     skip_bench = "--skip-benchmarks" in sys.argv
     serve = "--serve" in sys.argv
+    allow_defaults = "--allow-default-secrets" in sys.argv
+    if serve and USING_DEFAULT_SECRETS and not allow_defaults:
+        print(
+            "[runner] ERROR: Refusing --serve on 0.0.0.0 with default demo secrets. "
+            "Set CARTA_JWT_SECRET and CARTA_INTERNAL_SECRET, or pass --allow-default-secrets on trusted private Wi-Fi.",
+            file=sys.stderr,
+        )
+        return 1
     print(f"[runner] python {sys.version.split()[0]}")
     if sys.version_info < (3, 12):
         print("[runner] ERROR: Python >= 3.12 required")
@@ -77,10 +77,8 @@ def main() -> int:
     redis_ok = port_open(6379)
     print(f"[runner] redis-server on 6379: {'available' if redis_ok else 'NOT available -> JSON file state fallback'}")
     opa = shutil.which("opa")
-    print(f"[runner] opa binary: {opa if opa else 'NOT available -> Python PDP fallback on 8181'}")
+    print(f"[runner] opa binary: {opa if opa else f'NOT available -> Python PDP fallback on {PDP_PORT}'}")
 
-    sys.path.insert(0, str(ROOT))
-    from common import state_store
     state_store.reset_runtime()
     (RUNTIME / "ai_pause.flag").unlink(missing_ok=True)
     print(f"[runner] state backend = {state_store.BACKEND}")
@@ -93,40 +91,49 @@ def main() -> int:
     procs: list = []
     try:
         if opa:
-            start("pdp_opa", [opa, "run", "--server", "--addr", "127.0.0.1:8181",
+            start("pdp_opa", [opa, "run", "--server", "--addr", f"127.0.0.1:{PDP_PORT}",
                               "./policy_engine/policy.rego"], procs)
         else:
             start("pdp_fallback", [sys.executable, "-m", "uvicorn",
                                    "policy_engine.pdp_fallback:app",
-                                   "--host", "127.0.0.1", "--port", "8181"], procs)
+                                   "--host", "127.0.0.1", "--port", str(PDP_PORT)], procs)
         start("target_app", [sys.executable, "-m", "uvicorn", "target_app.main:app",
-                             "--host", "127.0.0.1", "--port", "8001"], procs)
+                             "--host", "127.0.0.1", "--port", str(TARGET_PORT)], procs)
         start("pep_gateway", [sys.executable, "-m", "uvicorn", "pep_gateway.proxy:app",
                               "--host", "0.0.0.0" if serve else "127.0.0.1",
-                              "--port", "8000"], procs)
-        if not wait_http("http://127.0.0.1:8001/health"):
+                              "--port", str(PEP_PORT)], procs)
+        if not wait_http(f"http://127.0.0.1:{TARGET_PORT}/health"):
             raise RuntimeError("target_app did not become healthy")
-        if not wait_http("http://127.0.0.1:8181/health"):
+        if not wait_http(f"http://127.0.0.1:{PDP_PORT}/health"):
             raise RuntimeError("pdp did not become healthy")
-        if not wait_http("http://127.0.0.1:8000/health"):
+        if not wait_http(f"http://127.0.0.1:{PEP_PORT}/health"):
             raise RuntimeError("pep_gateway did not become healthy")
-        start("ai_detector", [sys.executable, "-m", "ai_engine.detector"], procs)
+        ai_proc = start("ai_detector", [sys.executable, "-m", "ai_engine.detector"], procs)
         # Slow CPUs can take well over 10s to import sklearn and load the
         # model artifacts, so wait up to 60s for the first heartbeat.
         for i in range(240):
+            if ai_proc.poll() is not None:
+                raise RuntimeError(
+                    f"ai_detector exited early with code {ai_proc.returncode}; see {LOGS / 'ai_detector.log'}"
+                )
             if state_store.get_heartbeat().get("ai_healthy"):
                 break
             if i and i % 20 == 0:
                 print(f"[runner] waiting for ai detector heartbeat... ({i // 4}s)")
             time.sleep(0.25)
-        print(f"[runner] ai heartbeat healthy = {state_store.get_heartbeat().get('ai_healthy')}")
+        ai_healthy = bool(state_store.get_heartbeat().get("ai_healthy"))
+        print(f"[runner] ai heartbeat healthy = {ai_healthy}")
+        if not ai_healthy:
+            raise RuntimeError(
+                f"ai_detector did not report a healthy heartbeat within 60s; see {LOGS / 'ai_detector.log'}"
+            )
 
         if serve:
             ip = local_ip()
             print("[runner] === SERVE MODE (for phone testing) ===")
             print(f"[runner] On a phone connected to the SAME WiFi/hotspot as this computer, open:")
-            print(f"[runner]   http://{ip}:8000/health")
-            print(f"[runner]   http://{ip}:8000/api/public/status")
+            print(f"[runner]   http://{ip}:{PEP_PORT}/health")
+            print(f"[runner]   http://{ip}:{PEP_PORT}/api/public/status")
             print("[runner] If Windows Firewall asks, allow Python on Private networks.")
             print("[runner] Press Ctrl+C here to stop all services.")
             try:

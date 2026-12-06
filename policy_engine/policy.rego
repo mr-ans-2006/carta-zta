@@ -23,7 +23,15 @@ is_write if method in {"POST", "PUT", "PATCH", "DELETE"}
 is_admin_or_write if is_admin
 is_admin_or_write if is_write
 
-decision := {"allow": true, "action": "allow", "reason": "public_route"} if {
+has_unsafe_path if contains(input.path, "..")
+has_unsafe_path if contains(input.path, "//")
+
+decision := {"allow": false, "action": "deny", "reason": "invalid_path"} if {
+	has_unsafe_path
+} else := {"allow": true, "action": "allow", "reason": "public_route"} if {
+	is_public
+	method == "GET"
+} else := {"allow": false, "action": "deny", "reason": "public_get_only"} if {
 	is_public
 } else := {"allow": false, "action": "deny", "reason": "unknown_route_default_deny"} if {
 	not is_admin
