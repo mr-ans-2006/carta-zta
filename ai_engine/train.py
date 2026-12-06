@@ -26,7 +26,7 @@ def hybrid_scores(bundle, X):
     iso = 1.0 / (1.0 + np.exp(-(iso_raw - bundle["iso_center"]) / bundle["iso_scale"]))
     recon = np.mean((Xs - bundle["ae"].predict(Xs)) ** 2, axis=1)
     ae = 1.0 / (1.0 + np.exp(-(recon - bundle["ae_center"]) / bundle["ae_scale"]))
-    return 0.5 * iso + 0.5 * ae, iso, ae
+    return 1.0 - (1.0 - iso) * (1.0 - ae), iso, ae
 
 
 def main() -> None:
@@ -48,9 +48,9 @@ def main() -> None:
         "iso": iso, "ae": ae, "scaler": scaler,
         "feature_names": FEATURE_NAMES,
         "baseline_mean": X.mean(axis=0), "baseline_std": X.std(axis=0) + 1e-9,
-        "iso_center": float(np.percentile(iso_raw, 95)),
+        "iso_center": float(np.percentile(iso_raw, 99) + 0.5 * max(np.std(iso_raw), 1e-6)),
         "iso_scale": float(max(np.std(iso_raw), 1e-6)),
-        "ae_center": float(np.percentile(recon, 95)),
+        "ae_center": float(np.percentile(recon, 99) + 0.5 * max(np.std(recon), 1e-6)),
         "ae_scale": float(max(np.std(recon), 1e-6)),
     }
     joblib.dump(bundle, ART / "risk_models.joblib")

@@ -2,6 +2,7 @@ import os
 
 JWT_SECRET = os.environ.get("CARTA_JWT_SECRET", "carta-zta-dev-secret-2026-local-only")
 JWT_ALG = "HS256"
+INTERNAL_SECRET = os.environ.get("CARTA_INTERNAL_SECRET", "carta-zta-internal-pep-2026-local")
 TARGET_URL = os.environ.get("CARTA_TARGET_URL", "http://127.0.0.1:8001")
 PDP_URL = os.environ.get("CARTA_PDP_URL", "http://127.0.0.1:8181")
 PEP_PORT = 8000

@@ -16,20 +16,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import httpx
 import jwt as pyjwt
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from common import state_store
-from common.config import JWT_ALG, JWT_SECRET, PDP_URL, TARGET_URL
-from common.policy_logic import decide as local_decide
+from common.config import INTERNAL_SECRET, JWT_ALG, JWT_SECRET, PDP_URL, TARGET_URL
+from common.policy_logic import decide as local_decide, normalize_api_path
 
 app = FastAPI(title="CARTA-ZTA PEP Gateway")
 _client = httpx.AsyncClient(timeout=5.0, trust_env=False)
 
 
-async def query_pdp(role, method, path, risk, ai_healthy):
-    """Query PDP; on any PDP failure apply the identical local logic so the
-    enforcement semantics never change."""
-    started = time.perf_counter()
+async def query_pdp(role: str, method: str, path: str, risk: float, ai_healthy: bool) -> dict:
+    """Query PDP; on PDP error fall back to identical local policy logic."""
     try:
         r = await _client.post(
             f"{PDP_URL}/v1/data/zta/authz/decision",
@@ -41,10 +39,19 @@ async def query_pdp(role, method, path, risk, ai_healthy):
         # OPA wraps our object; the fallback returns it directly. Normalise:
         if isinstance(result, dict) and "result" in result:
             result = result["result"]
-        return result, (time.perf_counter() - started) * 1000.0
-    except Exception:
-        return local_decide(role, method, path, risk, ai_healthy), \
-            (time.perf_counter() - started) * 1000.0
+        return result
+    except Exception as exc:
+        print(f"[pep] PDP fallback triggered: {exc}", file=sys.stderr, flush=True)
+        return local_decide(role, method, path, risk, ai_healthy)
+
+
+def _emit_telemetry(user_id: str, role: str, method: str, path: str,
+                    status: int, payload_bytes: int, action: str) -> None:
+    event = {"ts": time.time(), "user_id": user_id, "role": role, "method": method,
+             "endpoint": path, "status": status,
+             "payload_bytes": payload_bytes, "decision": action}
+    # Asynchronous telemetry push: fire-and-forget, never on the critical path.
+    asyncio.create_task(asyncio.to_thread(state_store.append_telemetry, event))
 
 
 @app.get("/health")
@@ -54,29 +61,37 @@ async def health():
 
 @app.api_route("/api/{full_path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
 async def gateway(full_path: str, request: Request):
-    path = "/api/" + full_path
+    path = normalize_api_path("/api/" + full_path)
     method = request.method
     body = await request.body()
-    user_id, role = "anonymous", "anonymous"
+    payload_bytes = len(body) + len(str(request.url.query))
+    if not path.startswith("/api/"):
+        return JSONResponse(status_code=400, content={"detail": {"allow": False, "action": "deny", "reason": "invalid_path"}})
 
-    if not path.startswith("/api/public"):
+    user_id, role = "anonymous", "anonymous"
+    is_public = path == "/api/public" or path.startswith("/api/public/")
+
+    if not is_public:
         auth = request.headers.get("authorization", "")
         if not auth.startswith("Bearer "):
             decision = {"allow": False, "action": "deny", "reason": "missing_token"}
+            _emit_telemetry(user_id, role, method, path, 401, payload_bytes, "deny")
             return JSONResponse(status_code=401, content={"detail": decision})
         try:
             claims = pyjwt.decode(auth[7:], JWT_SECRET, algorithms=[JWT_ALG])
-            user_id, role = claims["sub"], claims.get("role", "user")
+            user_id, role = str(claims["sub"]), str(claims.get("role", "user"))
         except Exception:
-            return JSONResponse(status_code=401,
-                                content={"detail": {"allow": False, "action": "deny",
-                                                    "reason": "invalid_token"}})
+            decision = {"allow": False, "action": "deny", "reason": "invalid_token"}
+            _emit_telemetry(user_id, role, method, path, 401, payload_bytes, "deny")
+            return JSONResponse(status_code=401, content={"detail": decision})
 
+    # Measure state read + PDP query together on the synchronous decision path.
+    policy_started = time.perf_counter()
     risk_entry = state_store.get_risk(user_id) if user_id != "anonymous" else {"risk_score": 0.0}
     risk = float(risk_entry.get("risk_score", 0.0))
     ai_healthy = bool(state_store.get_heartbeat().get("ai_healthy", False))
-
-    decision, policy_ms = await query_pdp(role, method, path, risk, ai_healthy)
+    decision = await query_pdp(role, method, path, risk, ai_healthy)
+    policy_ms = (time.perf_counter() - policy_started) * 1000.0
 
     status_for_telemetry = 200
     if not decision["allow"]:
@@ -90,20 +105,19 @@ async def gateway(full_path: str, request: Request):
                 method, f"{TARGET_URL}{path}",
                 params=dict(request.query_params), content=body,
                 headers={"X-User-Id": user_id, "X-Role": role,
+                         "X-PEP-Secret": INTERNAL_SECRET,
                          "Content-Type": request.headers.get("content-type", "application/json")})
             status_for_telemetry = upstream.status_code
-            response = JSONResponse(status_code=upstream.status_code,
-                                    content=upstream.json())
+            try:
+                response = JSONResponse(status_code=upstream.status_code, content=upstream.json())
+            except ValueError:
+                response = Response(content=upstream.content, status_code=upstream.status_code,
+                                    media_type=upstream.headers.get("content-type"))
         except Exception:
             status_for_telemetry = 502
             response = JSONResponse(status_code=502, content={"detail": "upstream_unavailable"})
+
     response.headers["X-Policy-Latency-Ms"] = f"{policy_ms:.3f}"
     response.headers["X-Risk-Score"] = f"{risk:.3f}"
-
-    event = {"ts": time.time(), "user_id": user_id, "role": role, "method": method,
-             "endpoint": path, "status": status_for_telemetry,
-             "payload_bytes": len(body) + len(str(request.url.query)),
-             "decision": decision["action"]}
-    # Asynchronous telemetry push: fire-and-forget, never on the critical path.
-    asyncio.create_task(asyncio.to_thread(state_store.append_telemetry, event))
+    _emit_telemetry(user_id, role, method, path, status_for_telemetry, payload_bytes, decision["action"])
     return response

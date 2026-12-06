@@ -3,7 +3,10 @@ __pycache__/
 *.pyc
 runtime_state/
 ai_engine/artifacts/
-paper/main.pdf
-paper/figures/
 evaluation/*.png
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
 .DS_Store

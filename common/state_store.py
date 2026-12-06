@@ -1,14 +1,10 @@
-"""State store with Redis primary and thread/file-safe JSON fallback.
+"""State store under runtime_state/ with Redis availability probe.
 
-If a Redis server answers on 127.0.0.1:6379 it is used through its HTTP-free
-raw RESP socket protocol implemented minimally below is avoided on purpose:
-the project has no redis-py dependency, so Redis use is probed with a socket
-PING and, when present, telemetry/risk still persist to the JSON store which
-is the auditable source of truth. In practice on hosts without redis-server
-the JSON fallback is the live path and that fact is logged at startup.
+shortcut: JSON file store only (no redis-py client), upgrade to redis-py for multi-host deployment
 """
 import json
 import os
+import re
 import socket
 import threading
 import time
@@ -31,18 +27,22 @@ def redis_available() -> bool:
         return False
 
 
-BACKEND = "redis" if redis_available() else "json-file-fallback"
+BACKEND = "json-file-fallback"
+
+
+def _safe_id(user_id: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9._-]", "_", str(user_id or "anonymous")).lstrip(".")
+    if not cleaned or ".." in cleaned:
+        return "invalid_user"
+    return cleaned
 
 
 def _atomic_write(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
+    tmp = path.with_suffix(f".{os.getpid()}.tmp")
     tmp.write_text(json.dumps(data))
-    # Windows: os.replace fails with PermissionError while another process
-    # (PEP, runner, benchmark) has the destination open for reading. Retry
-    # briefly, then fall back to a direct write — a state write must never
-    # crash the caller (on Linux the first replace simply succeeds).
-    for attempt in range(20):
+    # Windows: os.replace can fail briefly while another process reads the target.
+    for _ in range(20):
         try:
             os.replace(tmp, path)
             return
@@ -55,8 +55,9 @@ def _atomic_write(path: Path, data: dict) -> None:
 
 
 def set_risk(user_id: str, risk: float, top_features: list, raw_score: float) -> None:
+    safe = _safe_id(user_id)
     with _lock:
-        _atomic_write(RISK_DIR / f"{user_id}.json", {
+        _atomic_write(RISK_DIR / f"{safe}.json", {
             "user_id": user_id, "risk_score": round(float(risk), 4),
             "raw_score": round(float(raw_score), 4),
             "top_features": top_features, "updated_at": time.time(),
@@ -65,7 +66,7 @@ def set_risk(user_id: str, risk: float, top_features: list, raw_score: float) ->
 
 
 def get_risk(user_id: str) -> dict:
-    p = RISK_DIR / f"{user_id}.json"
+    p = RISK_DIR / f"{_safe_id(user_id)}.json"
     if not p.exists():
         return {"user_id": user_id, "risk_score": 0.0, "top_features": [], "updated_at": 0}
     try:
@@ -74,8 +75,11 @@ def get_risk(user_id: str) -> dict:
         return {"user_id": user_id, "risk_score": 0.0, "top_features": [], "updated_at": 0}
 
 
-def set_heartbeat(healthy: bool) -> None:
-    _atomic_write(HEARTBEAT, {"ai_healthy": bool(healthy), "timestamp": time.time(), "backend": BACKEND})
+def set_heartbeat(healthy: bool, attribution_method: str = "") -> None:
+    payload = {"ai_healthy": bool(healthy), "timestamp": time.time(), "backend": BACKEND}
+    if attribution_method:
+        payload["attribution_method"] = attribution_method
+    _atomic_write(HEARTBEAT, payload)
 
 
 def get_heartbeat(ttl: float = 10.0) -> dict:

@@ -1,264 +1,711 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CARTA-ZTA LIVE Console</title>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>CARTA-ZTA &mdash; AI Security Guard</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        colors: {
+          "inverse-primary": "#b4c5ff",
+          "on-tertiary-fixed-variant": "#7d2d00",
+          "on-tertiary-container": "#ffede6",
+          "tertiary": "#943700",
+          "surface-container-highest": "#d3e4fe",
+          "surface-container-low": "#eff4ff",
+          "tertiary-container": "#bc4800",
+          "surface-variant": "#d3e4fe",
+          "tertiary-fixed": "#ffdbcd",
+          "primary-container": "#2563eb",
+          "inverse-surface": "#213145",
+          "error-container": "#ffdad6",
+          "primary-fixed": "#dbe1ff",
+          "on-primary-fixed-variant": "#003ea8",
+          "primary": "#004ac6",
+          "surface-bright": "#f8f9ff",
+          "surface-dim": "#cbdbf5",
+          "tertiary-fixed-dim": "#ffb596",
+          "surface-container": "#e5eeff",
+          "outline-variant": "#c3c6d7",
+          "secondary-fixed": "#dbe1ff",
+          "on-secondary": "#ffffff",
+          "on-error-container": "#93000a",
+          "secondary": "#495c95",
+          "primary-fixed-dim": "#b4c5ff",
+          "on-secondary-fixed": "#00174b",
+          "surface-tint": "#0053db",
+          "on-tertiary-fixed": "#360f00",
+          "inverse-on-surface": "#eaf1ff",
+          "on-error": "#ffffff",
+          "outline": "#737686",
+          "surface-container-lowest": "#ffffff",
+          "background": "#f8f9ff",
+          "on-surface-variant": "#434655",
+          "error": "#ba1a1a",
+          "on-primary-container": "#eeefff",
+          "on-primary": "#ffffff",
+          "surface-container-high": "#dce9ff",
+          "on-tertiary": "#ffffff",
+          "on-secondary-fixed-variant": "#31447b",
+          "on-background": "#0b1c30",
+          "on-secondary-container": "#394c84",
+          "on-surface": "#0b1c30",
+          "secondary-fixed-dim": "#b4c5ff",
+          "secondary-container": "#acbfff",
+          "surface": "#f8f9ff",
+          "on-primary-fixed": "#00174b"
+        },
+        fontFamily: {
+          "display-lg-mobile": ["Plus Jakarta Sans", "ui-sans-serif", "system-ui"],
+          "headline-sm": ["Plus Jakarta Sans", "ui-sans-serif", "system-ui"],
+          "body-sm": ["Inter", "ui-sans-serif", "system-ui"],
+          "label-sm": ["Inter", "ui-sans-serif", "system-ui"],
+          "label-md": ["Inter", "ui-sans-serif", "system-ui"],
+          "display-lg": ["Plus Jakarta Sans", "ui-sans-serif", "system-ui"],
+          "headline-md": ["Plus Jakarta Sans", "ui-sans-serif", "system-ui"],
+          "headline-lg": ["Plus Jakarta Sans", "ui-sans-serif", "system-ui"],
+          "body-lg": ["Inter", "ui-sans-serif", "system-ui"],
+          "label-lg": ["Inter", "ui-sans-serif", "system-ui"],
+          "body-md": ["Inter", "ui-sans-serif", "system-ui"]
+        },
+        fontSize: {
+          "display-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+          "headline-sm": ["16px", { "lineHeight": "24px", "fontWeight": "600" }],
+          "body-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+          "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+          "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+          "display-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+          "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+          "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+          "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+          "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "500" }],
+          "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }]
+        }
+      }
+    }
+  };
+</script>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background:#0a0a0a; color:#e8e8e8; font-family:"Consolas","Menlo","DejaVu Sans Mono",monospace; }
-  .wrap { max-width:1440px; margin:0 auto; padding:0 14px 90px; }
+  .material-symbols-outlined {
+    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    vertical-align: middle;
+  }
+  .status-safe-bg { background-color: rgba(22, 163, 74, 0.1); }
+  .status-safe-text { color: #16A34A; }
+  .status-safe-dot { background-color: #16A34A; }
+  .status-safe-bar { background-color: #16A34A; }
 
-  /* ---- sticky header: AI status always visible ---- */
-  header { position:sticky; top:0; z-index:50; background:#0d0d0d; border:1px solid #3a3a3a;
-           border-top:none; padding:10px 16px; display:flex; align-items:center; gap:20px; flex-wrap:wrap; }
-  header .title { font-size:22px; font-weight:bold; letter-spacing:1px; white-space:nowrap; }
-  .pill { border:1px solid #3a3a3a; padding:5px 12px; font-size:14px; white-space:nowrap; }
-  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:#888; margin-right:7px; }
-  .ok { color:#4ade80; } .bad { color:#f87171; } .warn { color:#fbbf24; }
-  .dot.ok { background:#4ade80; } .dot.bad { background:#f87171; } .dot.warn { background:#fbbf24; }
-  header .meta { color:#8a8a8a; font-size:12.5px; white-space:nowrap; }
-  header .right { margin-left:auto; text-align:right; color:#8a8a8a; font-size:12.5px; }
+  .status-amber-bg { background-color: rgba(217, 119, 6, 0.1); }
+  .status-amber-text { color: #D97706; }
+  .status-amber-dot { background-color: #D97706; }
+  .status-amber-bar { background-color: #D97706; }
 
-  .box { border:1px solid #333; padding:14px 16px; margin-top:14px; background:#0d0d0d; }
-  .box h2 { font-size:11.5px; letter-spacing:2px; color:#8a8a8a; font-weight:normal; margin-bottom:12px; }
-  .grid { display:grid; grid-template-columns:300px 1fr; gap:14px; }
-  @media (max-width: 860px) { .grid { grid-template-columns:1fr; } }
+  .status-orange-bg { background-color: rgba(234, 88, 12, 0.1); }
+  .status-orange-text { color: #EA580C; }
+  .status-orange-dot { background-color: #EA580C; }
+  .status-orange-bar { background-color: #EA580C; }
 
-  /* ---- user cards ---- */
-  .card { border:1px solid #2c2c2c; border-left:3px solid #555; padding:10px 12px; margin-bottom:10px; }
-  .card .row { display:flex; justify-content:space-between; align-items:baseline; }
-  .card .user { font-size:17px; font-weight:bold; }
-  .card .risk { font-size:21px; font-weight:bold; }
-  .bar { height:5px; background:#1c1c1c; margin:8px 0 6px; }
-  .bar > div { height:100%; transition:width .6s; }
-  .card .feat { color:#8f8f8f; font-size:11.5px; line-height:1.55; }
-  .card .feat b { color:#c9c9c9; font-weight:normal; float:right; }
+  .status-blocked-bg { background-color: rgba(220, 38, 38, 0.1); }
+  .status-blocked-text { color: #DC2626; }
+  .status-blocked-dot { background-color: #DC2626; }
+  .status-blocked-bar { background-color: #DC2626; }
 
-  /* ---- graph legend chips (no labels drawn on the canvas) ---- */
-  .legend { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
-  .lchip { border:1px solid #2c2c2c; padding:4px 10px; font-size:12.5px; color:#bdbdbd; }
-  .lchip .cdot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; }
-  .lchip b { color:#fff; }
-  canvas { width:100%; height:320px; display:block; }
+  .status-off-bg { background-color: rgba(100, 116, 139, 0.12); }
+  .status-off-text { color: #475569; }
+  .status-off-dot { background-color: #64748b; }
 
-  .log { font-size:12px; line-height:1.7; min-height:190px; }
-  .log .line { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .small { color:#8a8a8a; font-size:12px; line-height:1.7; }
-  .chips { display:flex; gap:8px; flex-wrap:wrap; font-size:12.5px; }
-  .chip { border:1px solid #2c2c2c; padding:6px 10px; color:#bdbdbd; }
-  .chip b { color:#fff; }
-
-  /* ---- sticky bottom control bar ---- */
-  .controls { position:fixed; left:0; right:0; bottom:0; z-index:50; background:#0d0d0d;
-              border-top:1px solid #3a3a3a; padding:10px 16px; }
-  .controls .inner { max-width:1440px; margin:0 auto; display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
-  button { background:#0d0d0d; color:#e8e8e8; border:1px solid #555; font:inherit; font-size:13.5px;
-           padding:9px 14px; cursor:pointer; }
-  button:hover { border-color:#e8e8e8; }
-  button.attack { border-color:#7f1d1d; color:#fca5a5; }
-  button.attack:hover { border-color:#f87171; }
-  button:disabled { opacity:.45; cursor:wait; }
-  #msg { color:#fbbf24; font-size:12.5px; margin-left:6px; }
+  .btn-attack-outline {
+    border: 1px solid rgba(220, 38, 38, 0.35);
+    color: #B91C1C;
+    background-color: #FFFFFF;
+  }
+  .btn-attack-outline:hover {
+    background-color: rgba(220, 38, 38, 0.05);
+    border-color: rgba(220, 38, 38, 0.6);
+  }
+  button:disabled { opacity: 0.55; cursor: wait; }
+  .tech-hidden { display: none; }
 </style>
 </head>
-<body>
+<body class="bg-background text-on-background font-body-md text-body-md antialiased min-h-screen">
 
-<header>
-  <div class="title">CARTA-ZTA LIVE</div>
-  <div class="pill"><span id="aiDot" class="dot"></span><span id="aiText">AI …</span></div>
-  <div class="meta" id="svcText">PEP … · TARGET … · PDP …</div>
-  <div class="right"><span id="clock">--:--:--</span> &nbsp;·&nbsp; decisions: <span id="counts">…</span></div>
+<!-- 1. Header -->
+<header class="bg-surface-container-lowest sticky top-0 z-30 shadow-sm border-b border-outline-variant/60">
+  <div class="max-w-7xl mx-auto px-6 sm:px-8 h-16 flex items-center justify-between gap-4">
+    <div class="flex items-center gap-3.5">
+      <div class="w-9 h-9 rounded-lg bg-primary-fixed flex items-center justify-center text-primary">
+        <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">shield</span>
+      </div>
+      <div class="flex flex-col sm:flex-row sm:items-baseline sm:gap-3">
+        <h1 class="font-headline-md text-headline-md font-bold tracking-tight text-on-surface">CARTA-ZTA</h1>
+        <p class="font-body-sm text-body-sm text-on-surface-variant hidden md:block">AI security guard that stops attacks automatically</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-4 sm:gap-5">
+      <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full status-off-bg status-off-text font-label-md text-label-md" id="status-pill" role="status">
+        <span class="w-2 h-2 rounded-full status-off-dot" id="status-pill-dot"></span>
+        <span id="status-pill-text">System off</span>
+      </div>
+      <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+        <span class="font-label-md text-label-md text-on-surface-variant">Technical view</span>
+        <button aria-checked="false" class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-outline-variant transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary" id="tech-toggle" role="switch" type="button">
+          <span class="inline-block h-3.5 w-3.5 translate-x-1 rounded-full bg-surface-container-lowest transition-transform duration-150" id="tech-toggle-thumb"></span>
+        </button>
+      </label>
+    </div>
+  </div>
 </header>
 
-<div class="wrap">
-  <div class="grid">
-    <div>
-      <div class="box">
-        <h2>[ USER RISK PROFILES ]</h2>
-        <div id="users"><div class="small">No risk data yet. Start services, then run traffic.</div></div>
+<main class="max-w-7xl mx-auto px-6 sm:px-8 py-7 space-y-6">
+
+  <!-- 2. "What's happening now" banner -->
+  <section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6">
+    <div class="flex items-start gap-4">
+      <div class="w-10 h-10 rounded-full status-off-bg status-off-text flex items-center justify-center shrink-0 mt-0.5" id="banner-icon-wrap">
+        <span class="material-symbols-outlined" id="banner-icon">shield</span>
       </div>
-      <div class="box">
-        <h2>[ POLICY TIERS ]</h2>
-        <div class="small">
-          &lt; 0.30&nbsp; allow all<br>
-          0.30–0.60&nbsp; step-up on writes (428)<br>
-          0.60–0.80&nbsp; writes + admin denied (403)<br>
-          ≥ 0.80&nbsp; deny all (403)<br>
-          AI heartbeat lost → FAIL-SAFE: reads only
+      <div class="space-y-1.5 flex-1">
+        <div class="flex items-center justify-between gap-4 flex-wrap">
+          <div class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">What's happening now</div>
+          <span class="font-body-sm text-body-sm text-primary font-medium" id="action-msg" role="status"></span>
+        </div>
+        <p class="font-headline-md text-headline-md text-on-surface" id="banner-headline">
+          System is stopped. Click "Start system" below to turn on AI security protection.
+        </p>
+        <p class="font-body-sm text-body-sm text-on-surface-variant tech-only tech-hidden" id="banner-tech">
+          PEP :8000 &middot; Target :8001 &middot; PDP :8181 &middot; waiting to start
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Controls row -->
+  <section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      <div class="space-y-2.5">
+        <div class="font-label-md text-label-md text-on-surface-variant">Step 1: System</div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button class="px-4 py-2 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md hover:bg-primary transition-colors duration-150" id="btnStart" type="button">
+            Start system
+          </button>
+          <button class="px-4 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-md text-label-md hover:bg-surface-container-low transition-colors duration-150" id="btnStop" type="button">
+            Stop
+          </button>
+          <button class="px-4 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-md text-label-md hover:bg-surface-container-low transition-colors duration-150" id="btnPause" type="button">
+            Pause AI (test backup mode)
+          </button>
         </div>
       </div>
-      <div class="box">
-        <h2>[ LAST BENCHMARK ]</h2>
-        <div class="chips" id="results"><span class="small">No results.json yet — run runner.py once.</span></div>
+
+      <div class="space-y-2.5">
+        <div class="font-label-md text-label-md text-on-surface-variant">Step 2: Try a demo</div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button class="px-4 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-md text-label-md hover:bg-surface-container-low transition-colors duration-150" id="btnNormal" type="button">
+            Normal users
+          </button>
+          <button class="px-4 py-2 rounded-lg btn-attack-outline font-label-md text-label-md transition-colors duration-150" id="btnA1" type="button">
+            Fast scan attack
+          </button>
+          <button class="px-4 py-2 rounded-lg btn-attack-outline font-label-md text-label-md transition-colors duration-150" id="btnA2" type="button">
+            Stolen account attack
+          </button>
+          <button class="px-4 py-2 rounded-lg btn-attack-outline font-label-md text-label-md transition-colors duration-150" id="btnA3" type="button">
+            Sneaky scraping attack
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Main visual: Risk level by user (0% to 100%) -->
+  <section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 space-y-5">
+    <div class="flex items-center justify-between gap-4 flex-wrap">
+      <h2 class="font-headline-sm text-headline-sm text-on-surface">Risk level by user (0% to 100%)</h2>
+      <span class="font-label-md text-label-md text-on-surface-variant">Live behavioural scoring</span>
+    </div>
+
+    <div class="relative pt-2 pb-1">
+      <!-- Clean non-overlapping Threshold Marker Labels (Desktop) -->
+      <div class="hidden md:grid grid-cols-12 items-end mb-2.5">
+        <div class="col-span-2"></div>
+        <div class="col-span-6 relative h-5">
+          <span class="absolute -translate-x-1/2 font-label-sm text-label-sm status-amber-text whitespace-nowrap" style="left: 30%;">30% Verify</span>
+          <span class="absolute -translate-x-1/2 font-label-sm text-label-sm status-orange-text whitespace-nowrap" style="left: 60%;">60% Block writes</span>
+          <span class="absolute -translate-x-1/2 font-label-sm text-label-sm status-blocked-text whitespace-nowrap" style="left: 84%;">80% Block all</span>
+        </div>
+        <div class="col-span-4"></div>
+      </div>
+
+      <div class="relative">
+        <!-- Vertical Marker Lines Overlay aligned to the col-span-6 track -->
+        <div class="hidden md:grid grid-cols-12 absolute inset-0 pointer-events-none" id="marker-lines">
+          <div class="col-span-2"></div>
+          <div class="col-span-6 relative h-full">
+            <div class="absolute top-0 bottom-0 border-l border-dashed border-outline-variant" style="left: 30%;"></div>
+            <div class="absolute top-0 bottom-0 border-l border-dashed border-outline-variant" style="left: 60%;"></div>
+            <div class="absolute top-0 bottom-0 border-l border-dashed border-outline-variant" style="left: 80%;"></div>
+          </div>
+          <div class="col-span-4"></div>
+        </div>
+
+        <div class="space-y-4 relative z-10" id="user-risk-rows">
+          <p class="font-body-md text-body-md text-on-surface-variant py-3">No users active yet. Start the system and click a demo button above.</p>
+        </div>
       </div>
     </div>
 
-    <div>
-      <div class="box">
-        <h2>[ RISK OVER TIME — LIVE ]</h2>
-        <div class="legend" id="legend"></div>
-        <canvas id="graph"></canvas>
+    <!-- Four-zone legend -->
+    <div class="pt-4 border-t border-outline-variant flex flex-wrap items-center gap-x-6 gap-y-2">
+      <div class="flex items-center gap-2 font-label-md text-label-md text-on-surface-variant">
+        <span class="w-2.5 h-2.5 rounded-full status-safe-dot"></span>
+        <span>0&ndash;29% Safe</span>
       </div>
-      <div class="box">
-        <h2>[ TERMINAL LOG — STREAM ]</h2>
-        <div class="log" id="log">waiting for telemetry…</div>
+      <div class="flex items-center gap-2 font-label-md text-label-md text-on-surface-variant">
+        <span class="w-2.5 h-2.5 rounded-full status-amber-dot"></span>
+        <span>30&ndash;59% Extra check on transfers</span>
+      </div>
+      <div class="flex items-center gap-2 font-label-md text-label-md text-on-surface-variant">
+        <span class="w-2.5 h-2.5 rounded-full status-orange-dot"></span>
+        <span>60&ndash;79% Transfers and admin blocked</span>
+      </div>
+      <div class="flex items-center gap-2 font-label-md text-label-md text-on-surface-variant">
+        <span class="w-2.5 h-2.5 rounded-full status-blocked-dot"></span>
+        <span>80&ndash;100% Fully blocked</span>
       </div>
     </div>
-  </div>
-</div>
+  </section>
 
-<div class="controls">
-  <div class="inner">
-    <button id="btnStart">[ Start Services ]</button>
-    <button id="btnStop">[ Stop Services ]</button>
-    <button id="btnNormal">[ Normal ]</button>
-    <button class="attack" id="btnA1">[ Attack 1 · Enumeration ]</button>
-    <button class="attack" id="btnA2">[ Attack 2 · PrivEsc ]</button>
-    <button class="attack" id="btnA3">[ Attack 3 · Scraping ]</button>
-    <button id="btnPause">[ Pause AI ]</button>
-    <span id="msg"></span>
-  </div>
-</div>
+  <!-- 5. "What just happened" activity table -->
+  <section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 space-y-4">
+    <div class="flex items-center justify-between gap-4 flex-wrap">
+      <h2 class="font-headline-sm text-headline-sm text-on-surface">What just happened</h2>
+      <span class="font-label-md text-label-md text-on-surface-variant" id="activity-summary">Recent events</span>
+    </div>
+    <div class="overflow-x-auto max-h-96 overflow-y-auto">
+      <table class="w-full text-left border-collapse">
+        <thead class="sticky top-0 bg-surface-container-lowest z-10">
+          <tr class="border-b border-outline-variant text-on-surface-variant font-label-md text-label-md">
+            <th class="py-3 pr-4 font-medium">Time</th>
+            <th class="py-3 px-4 font-medium">User</th>
+            <th class="py-3 px-4 font-medium">What they tried</th>
+            <th class="py-3 px-4 font-medium">Result</th>
+            <th class="py-3 pl-4 font-medium tech-only tech-hidden">Request</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-outline-variant font-body-md text-body-md" id="activity-body">
+          <tr>
+            <td class="py-4 text-on-surface-variant" colspan="5">Waiting for activity&hellip;</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 6. "How it works" strip -->
+  <section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 space-y-4">
+    <h2 class="font-headline-sm text-headline-sm text-on-surface">How it works</h2>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div class="flex items-start gap-3.5">
+        <div class="w-9 h-9 rounded-lg bg-primary-fixed text-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined">security</span>
+        </div>
+        <p class="font-body-md text-body-md text-on-surface">
+          1. Every request passes a security gate
+        </p>
+      </div>
+      <div class="flex items-start gap-3.5">
+        <div class="w-9 h-9 rounded-lg bg-primary-fixed text-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined">analytics</span>
+        </div>
+        <p class="font-body-md text-body-md text-on-surface">
+          2. The AI scores each user's behaviour from 0% to 100%
+        </p>
+      </div>
+      <div class="flex items-start gap-3.5">
+        <div class="w-9 h-9 rounded-lg bg-primary-fixed text-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined">verified_user</span>
+        </div>
+        <p class="font-body-md text-body-md text-on-surface">
+          3. Risky users are challenged or blocked automatically. If the AI goes down, a backup mode keeps reads open and blocks transfers.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. Collapsible "Technical details" panel -->
+  <section class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden">
+    <button aria-expanded="false" class="w-full px-6 py-4 flex items-center justify-between text-left hover:bg-surface-container-low transition-colors duration-150" id="tech-details-btn" type="button">
+      <span class="font-headline-sm text-headline-sm text-on-surface">Technical details</span>
+      <span class="material-symbols-outlined text-on-surface-variant transition-transform duration-150" id="tech-details-chevron">expand_more</span>
+    </button>
+    <div class="hidden px-6 pb-6 pt-2 border-t border-outline-variant" id="tech-details-content">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4">
+        <div class="space-y-1.5">
+          <div class="font-label-md text-label-md text-on-surface-variant">Services</div>
+          <p class="font-body-md text-body-md text-on-surface" id="tech-services">PEP 8000, Target 8001, PDP 8181 down</p>
+        </div>
+        <div class="space-y-1.5">
+          <div class="font-label-md text-label-md text-on-surface-variant">Model quality</div>
+          <p class="font-body-md text-body-md text-on-surface" id="tech-model">Run runner.py to populate results.json</p>
+        </div>
+        <div class="space-y-1.5">
+          <div class="font-label-md text-label-md text-on-surface-variant">Speed &amp; detection</div>
+          <p class="font-body-md text-body-md text-on-surface" id="tech-speed">Latency and MTTD/MTTC awaiting benchmark</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
 
 <script>
-/* Fixed identity colour per user — the 3 attackers are all different. */
-const COLORS = { attacker:"#ff5252", mallory:"#ffa726", scraper:"#ba68c8",
-                 alice:"#66bb6a", bob:"#4fc3f7", carol:"#f06292", admin1:"#ffd54f" };
-const FALLBACK = ["#ff5252","#ffa726","#ba68c8","#66bb6a","#4fc3f7","#f06292","#ffd54f"];
-const MAXPTS = 180;               // ~3 minutes at 1 sample/sec
-const history = {};               // user -> [risk,...]
 let paused = false;
+let techViewOn = false;
 
-function colorFor(u, i){ return COLORS[u] || FALLBACK[i % FALLBACK.length]; }
-function riskColor(r){ return r >= 0.8 ? "#f87171" : r >= 0.6 ? "#fb923c" : r >= 0.3 ? "#facc15" : "#4ade80"; }
-function fmtTime(ts){ return new Date(ts*1000).toTimeString().slice(0,8); }
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+  }[c]));
+}
 
-async function post(url, body){
-  const r = await fetch(url, { method:"POST", headers:{"Content-Type":"application/json"},
-                               body: JSON.stringify(body || {}) });
-  return r.json();
+function fmtTime(ts) {
+  return new Date(ts * 1000).toTimeString().slice(0, 8);
 }
-function say(t){ document.getElementById("msg").textContent = t; }
-async function wire(id, fn){
-  const b = document.getElementById(id);
-  b.addEventListener("click", async () => { b.disabled = true; try { say(await fn()); } finally { b.disabled = false; } });
+
+function zoneInfo(score) {
+  if (score >= 0.80) {
+    return {
+      label: "Fully blocked",
+      bg: "status-blocked-bg", text: "status-blocked-text",
+      dot: "status-blocked-dot", bar: "status-blocked-bar"
+    };
+  }
+  if (score >= 0.60) {
+    return {
+      label: "Writes blocked",
+      bg: "status-orange-bg", text: "status-orange-text",
+      dot: "status-orange-dot", bar: "status-orange-bar"
+    };
+  }
+  if (score >= 0.30) {
+    return {
+      label: "Extra check",
+      bg: "status-amber-bg", text: "status-amber-text",
+      dot: "status-amber-dot", bar: "status-amber-bar"
+    };
+  }
+  return {
+    label: "Safe",
+    bg: "status-safe-bg", text: "status-safe-text",
+    dot: "status-safe-dot", bar: "status-safe-bar"
+  };
 }
-wire("btnStart", async () => (await post("/api/control/start_services")).message);
-wire("btnStop",  async () => (await post("/api/control/stop_services")).message);
-wire("btnNormal",async () => (await post("/api/control/traffic", {kind:"normal"})).message);
-wire("btnA1",    async () => (await post("/api/control/traffic", {kind:"enumeration"})).message);
-wire("btnA2",    async () => (await post("/api/control/traffic", {kind:"privilege_escalation"})).message);
-wire("btnA3",    async () => (await post("/api/control/traffic", {kind:"slow_drip_scraping"})).message);
-document.getElementById("btnPause").addEventListener("click", async () => {
-  say((await post("/api/control/pause_ai", {paused: !paused})).message);
+
+function plainFeature(f) {
+  const map = {
+    req_rate: "Too many requests too fast",
+    error_ratio: "Repeated unauthorized attempts",
+    payload_bytes_norm: "Unusually large data requests",
+    write_ratio: "Heavy money transfer or write activity",
+    endpoint_entropy: "Scanning many different pages"
+  };
+  return map[f.feature] || String(f.feature || "Unusual behaviour");
+}
+
+function featureChipText(f) {
+  if (!f) return "";
+  const name = f.feature === "payload_bytes_norm" ? "payload_bytes" : f.feature;
+  return f.shap != null ? `${name} shap=${f.shap} z=${f.z_score}` : `${name} z=${f.z_score}`;
+}
+
+function plainAction(e) {
+  const ep = String(e.endpoint || "");
+  const m = String(e.method || "GET");
+  const bytes = Number(e.payload_bytes || 0);
+  if (ep.startsWith("/api/admin")) return "Tried to open admin secrets";
+  if (ep === "/api/user/transfer" && m === "POST") return "Tried to transfer money";
+  if (ep === "/api/user/profile" && bytes > 1000) return "Requested unusually large profile data";
+  if (ep === "/api/user/profile") return "Viewed profile page";
+  if (ep.startsWith("/api/public")) return "Checked public status";
+  return "Probed unknown page";
+}
+
+function resultBadge(decision) {
+  if (decision === "deny") {
+    return '<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full status-blocked-bg status-blocked-text font-label-md text-label-md"><span class="w-1.5 h-1.5 rounded-full status-blocked-dot"></span>Blocked</span>';
+  }
+  if (decision === "step_up") {
+    return '<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full status-amber-bg status-amber-text font-label-md text-label-md"><span class="w-1.5 h-1.5 rounded-full status-amber-dot"></span>Extra check</span>';
+  }
+  return '<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full status-safe-bg status-safe-text font-label-md text-label-md"><span class="w-1.5 h-1.5 rounded-full status-safe-dot"></span>Allowed</span>';
+}
+
+function syncTechVisibility() {
+  document.querySelectorAll(".tech-only").forEach(el => {
+    el.classList.toggle("tech-hidden", !techViewOn);
+  });
+}
+
+// Technical view toggle
+const techToggle = document.getElementById("tech-toggle");
+const techThumb = document.getElementById("tech-toggle-thumb");
+const techDetailsBtn = document.getElementById("tech-details-btn");
+const techDetailsContent = document.getElementById("tech-details-content");
+const techDetailsChevron = document.getElementById("tech-details-chevron");
+
+function setTechPanelExpanded(expanded) {
+  techDetailsBtn.setAttribute("aria-expanded", String(expanded));
+  techDetailsContent.classList.toggle("hidden", !expanded);
+  techDetailsChevron.style.transform = expanded ? "rotate(180deg)" : "rotate(0deg)";
+}
+
+techToggle.addEventListener("click", () => {
+  techViewOn = !techViewOn;
+  techToggle.setAttribute("aria-checked", String(techViewOn));
+  if (techViewOn) {
+    techToggle.classList.remove("bg-outline-variant");
+    techToggle.classList.add("bg-primary-container");
+    techThumb.classList.remove("translate-x-1");
+    techThumb.classList.add("translate-x-4");
+  } else {
+    techToggle.classList.add("bg-outline-variant");
+    techToggle.classList.remove("bg-primary-container");
+    techThumb.classList.add("translate-x-1");
+    techThumb.classList.remove("translate-x-4");
+  }
+  syncTechVisibility();
+  setTechPanelExpanded(techViewOn);
 });
 
-function drawGraph(){
-  const cv = document.getElementById("graph");
-  const dpr = window.devicePixelRatio || 1;
-  const W = cv.clientWidth, H = cv.clientHeight;
-  if (cv.width !== W*dpr || cv.height !== H*dpr) { cv.width = W*dpr; cv.height = H*dpr; }
-  const ctx = cv.getContext("2d");
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, W, H);
-  const padL = 34, padR = 10, padT = 8, padB = 6;
-  const iw = W - padL - padR, ih = H - padT - padB;
-  const yFor = v => padT + ih * (1 - v);
+techDetailsBtn.addEventListener("click", () => {
+  const isExpanded = techDetailsBtn.getAttribute("aria-expanded") === "true";
+  setTechPanelExpanded(!isExpanded);
+});
 
-  /* gridlines + policy tier bands */
-  ctx.font = "10.5px monospace";
-  [0, 0.3, 0.6, 0.8, 1.0].forEach(v => {
-    ctx.strokeStyle = (v === 0.3 || v === 0.6 || v === 0.8) ? "#3d3423" : "#232323";
-    ctx.setLineDash(v === 0 ? [] : [4, 4]);
-    ctx.beginPath(); ctx.moveTo(padL, yFor(v)); ctx.lineTo(W - padR, yFor(v)); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = "#777"; ctx.fillText(v.toFixed(1), 8, yFor(v) + 3);
+async function post(url, body) {
+  const r = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body || {})
   });
-  ctx.fillStyle = "#6b5d3f";
-  ctx.fillText("step-up", padL + 5, yFor(0.3) - 4);
-  ctx.fillText("deny writes", padL + 5, yFor(0.6) - 4);
-  ctx.fillText("deny all", padL + 5, yFor(0.8) - 4);
+  return r.json();
+}
 
-  /* lines: calm users first, attackers last so they stay on top */
-  const users = Object.keys(history).sort((a, b) =>
-    (history[b][history[b].length-1] || 0) - (history[a][history[a].length-1] || 0)).reverse();
-  users.forEach((u, idx) => {
-    const pts = history[u]; if (!pts || pts.length < 2) return;
-    ctx.strokeStyle = colorFor(u, idx); ctx.lineWidth = 2; ctx.beginPath();
-    pts.forEach((v, i) => {
-      const x = padL + iw * i / (MAXPTS - 1);
-      const y = yFor(Math.min(1, Math.max(0, v)));
-      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-    });
-    ctx.stroke(); ctx.lineWidth = 1;
+function say(text) {
+  document.getElementById("action-msg").textContent = text || "";
+}
+
+function wire(id, fn, note) {
+  const btn = document.getElementById(id);
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    try {
+      const res = await fn();
+      say(note || res.message || "");
+    } catch (e) {
+      say("Could not reach the server.");
+    } finally {
+      btn.disabled = false;
+    }
   });
 }
 
-async function tick(){
+wire("btnStart", () => post("/api/control/start_services"), "Starting system services\u2026");
+wire("btnStop", () => post("/api/control/stop_services"));
+wire("btnNormal", () => post("/api/control/traffic", { kind: "normal" }), "Running normal user demo\u2026");
+wire("btnA1", () => post("/api/control/traffic", { kind: "enumeration" }), "Running fast scan attack\u2026");
+wire("btnA2", () => post("/api/control/traffic", { kind: "privilege_escalation" }), "Running stolen account attack\u2026");
+wire("btnA3", () => post("/api/control/traffic", { kind: "slow_drip_scraping" }), "Running sneaky scraping attack\u2026");
+
+document.getElementById("btnPause").addEventListener("click", async () => {
+  const btn = document.getElementById("btnPause");
+  btn.disabled = true;
+  try {
+    const res = await post("/api/control/pause_ai", { paused: !paused });
+    say(res.message || "");
+  } catch (e) {
+    say("Could not reach the server.");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+function updateHeaderAndBanner(s) {
+  const sv = s.services;
+  const allUp = sv.pep && sv.target && sv.pdp;
+  const pill = document.getElementById("status-pill");
+  const dot = document.getElementById("status-pill-dot");
+  const pillText = document.getElementById("status-pill-text");
+  const iconWrap = document.getElementById("banner-icon-wrap");
+  const icon = document.getElementById("banner-icon");
+  const headline = document.getElementById("banner-headline");
+  const tech = document.getElementById("banner-tech");
+
+  document.getElementById("btnPause").textContent = paused ? "Resume AI" : "Pause AI (test backup mode)";
+
+  if (!allUp) {
+    pill.className = "inline-flex items-center gap-2 px-3 py-1.5 rounded-full status-off-bg status-off-text font-label-md text-label-md";
+    dot.className = "w-2 h-2 rounded-full status-off-dot";
+    pillText.textContent = "System off";
+    iconWrap.className = "w-10 h-10 rounded-full status-off-bg status-off-text flex items-center justify-center shrink-0 mt-0.5";
+    icon.textContent = "shield";
+    headline.textContent = "System is stopped. Click \"Start system\" below to turn on AI security protection.";
+    tech.textContent = "PEP :8000 down \u00b7 Target :8001 down \u00b7 PDP :8181 down";
+    return;
+  }
+
+  if (s.ai_paused || !s.heartbeat.healthy) {
+    pill.className = "inline-flex items-center gap-2 px-3 py-1.5 rounded-full status-amber-bg status-amber-text font-label-md text-label-md";
+    dot.className = "w-2 h-2 rounded-full status-amber-dot";
+    pillText.textContent = "Backup mode: reads open, transfers blocked";
+    iconWrap.className = "w-10 h-10 rounded-full status-amber-bg status-amber-text flex items-center justify-center shrink-0 mt-0.5";
+    icon.textContent = "health_and_safety";
+    headline.textContent = "Backup safety mode active: users can view regular pages, while money transfers and admin pages are blocked until the AI returns.";
+  } else {
+    pill.className = "inline-flex items-center gap-2 px-3 py-1.5 rounded-full status-safe-bg status-safe-text font-label-md text-label-md";
+    dot.className = "w-2 h-2 rounded-full status-safe-dot";
+    pillText.textContent = "Protected: AI is watching";
+
+    const blocked = s.users.filter(u => u.risk_score >= 0.60);
+    const stepUp = s.users.filter(u => u.risk_score >= 0.30 && u.risk_score < 0.60);
+    const safeNames = s.users.filter(u => u.risk_score < 0.30).map(u => u.user_id);
+
+    if (blocked.length) {
+      const top = blocked[0];
+      const pct = Math.round(top.risk_score * 100);
+      const reason = (top.top_features && top.top_features.length)
+        ? plainFeature(top.top_features[0]).toLowerCase()
+        : "suspicious activity";
+      const safeTail = safeNames.length ? ` Normal users ${safeNames.join(", ")} are unaffected.` : "";
+      iconWrap.className = "w-10 h-10 rounded-full status-blocked-bg status-blocked-text flex items-center justify-center shrink-0 mt-0.5";
+      icon.textContent = "gpp_maybe";
+      headline.textContent = `Attack blocked: '${top.user_id}' reached ${pct}% risk because of ${reason}.${safeTail}`;
+    } else if (stepUp.length) {
+      const top = stepUp[0];
+      iconWrap.className = "w-10 h-10 rounded-full status-amber-bg status-amber-text flex items-center justify-center shrink-0 mt-0.5";
+      icon.textContent = "warning";
+      headline.textContent = `Extra verification required: '${top.user_id}' reached ${Math.round(top.risk_score * 100)}% risk and must verify money transfers.`;
+    } else if (s.users.length) {
+      iconWrap.className = "w-10 h-10 rounded-full status-safe-bg status-safe-text flex items-center justify-center shrink-0 mt-0.5";
+      icon.textContent = "verified_user";
+      headline.textContent = `All clear: ${s.users.length} active user${s.users.length === 1 ? "" : "s"} (${safeNames.join(", ")}) browsing safely under 30% risk.`;
+    } else {
+      iconWrap.className = "w-10 h-10 rounded-full status-safe-bg status-safe-text flex items-center justify-center shrink-0 mt-0.5";
+      icon.textContent = "verified_user";
+      headline.textContent = "Protected: AI is watching. Choose a demo button below to send normal or attack traffic.";
+    }
+  }
+
+  const last = s.telemetry.length ? s.telemetry[s.telemetry.length - 1] : null;
+  const latStr = (s.results && s.results.latency)
+    ? ` \u00b7 policy p50 ${Number(s.results.latency.policy_p50_ms).toFixed(1)} ms`
+    : "";
+  tech.textContent = last
+    ? `Latest PEP decision: ${last.decision} (${last.status}) for ${last.user_id}${latStr}`
+    : `PEP :8000 up \u00b7 PDP :8181 up${latStr}`;
+}
+
+async function tick() {
   let s;
-  try { s = await (await fetch("/api/state")).json(); } catch(e) { return; }
-  document.getElementById("clock").textContent = new Date().toLocaleTimeString();
+  try { s = await (await fetch("/api/state")).json(); } catch (e) { return; }
 
   paused = s.ai_paused;
-  const dot = document.getElementById("aiDot"), txt = document.getElementById("aiText");
-  document.getElementById("btnPause").textContent = paused ? "[ Resume AI ]" : "[ Pause AI ]";
-  if (paused)                   { dot.className = "dot warn"; txt.innerHTML = '<span class="warn">AI PAUSED</span>'; }
-  else if (s.heartbeat.healthy) { dot.className = "dot ok";   txt.innerHTML = '<span class="ok">AI OK</span>'; }
-  else                          { dot.className = "dot bad";  txt.innerHTML = '<span class="bad">AI DOWN — FAIL-SAFE</span>'; }
+  updateHeaderAndBanner(s);
 
+  // User risk bars
+  const rowsBox = document.getElementById("user-risk-rows");
+  if (s.users.length) {
+    rowsBox.innerHTML = s.users.map(u => {
+      const pct = Math.round(u.risk_score * 100);
+      const barPct = Math.max(2, Math.min(100, pct));
+      const z = zoneInfo(u.risk_score);
+      const topF = (u.top_features && u.top_features.length) ? u.top_features[0] : null;
+      const reason = topF ? plainFeature(topF) : "Normal everyday browsing";
+      const chip = topF
+        ? `<span class="tech-only ${techViewOn ? "" : "tech-hidden"} px-2 py-0.5 rounded bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">${esc(featureChipText(topF))}</span>`
+        : "";
+      return `
+        <div class="grid grid-cols-1 md:grid-cols-12 items-center gap-3 relative z-10">
+          <div class="md:col-span-2 flex items-center justify-between md:justify-start gap-2">
+            <span class="font-label-lg text-label-lg text-on-surface">${esc(u.user_id)}</span>
+            <span class="font-label-md text-label-md ${z.text}">${pct}%</span>
+          </div>
+          <div class="md:col-span-6">
+            <div class="w-full h-3 bg-surface-container-low rounded-full overflow-hidden">
+              <div class="h-full ${z.bar} rounded-full transition-all duration-300" style="width: ${barPct}%;"></div>
+            </div>
+          </div>
+          <div class="md:col-span-4 flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full ${z.bg} ${z.text} font-label-md text-label-md">
+              <span class="w-1.5 h-1.5 rounded-full ${z.dot}"></span>${esc(z.label)}
+            </span>
+            <span class="font-body-sm text-body-sm text-on-surface-variant">${esc(reason)}</span>
+            ${chip}
+          </div>
+        </div>`;
+    }).join("");
+  } else {
+    rowsBox.innerHTML = '<p class="font-body-md text-body-md text-on-surface-variant py-3">No users active yet. Start the system and click a demo button above.</p>';
+  }
+
+  // Activity table
+  document.getElementById("activity-summary").textContent =
+    `Showing ${s.telemetry.length} recent events \u00b7 ${s.counts.allow} allowed, ${s.counts.step_up} extra check, ${s.counts.deny} blocked`;
+
+  const tbody = document.getElementById("activity-body");
+  if (s.telemetry.length) {
+    tbody.innerHTML = s.telemetry.slice().reverse().map(e => {
+      const reqStr = `${e.method} ${e.endpoint} \u00b7 ${e.status}`;
+      return `
+        <tr>
+          <td class="py-3.5 pr-4 text-on-surface-variant whitespace-nowrap">${esc(fmtTime(e.ts))}</td>
+          <td class="py-3.5 px-4 font-medium text-on-surface">${esc(e.user_id)}</td>
+          <td class="py-3.5 px-4 text-on-surface">${esc(plainAction(e))}</td>
+          <td class="py-3.5 px-4">${resultBadge(e.decision)}</td>
+          <td class="py-3.5 pl-4 text-on-surface-variant font-body-sm text-body-sm whitespace-nowrap tech-only ${techViewOn ? "" : "tech-hidden"}">${esc(reqStr)}</td>
+        </tr>`;
+    }).join("");
+  } else {
+    tbody.innerHTML = '<tr><td class="py-4 text-on-surface-variant" colspan="5">Waiting for activity\u2026</td></tr>';
+  }
+
+  // Technical details panel
   const sv = s.services;
-  document.getElementById("svcText").textContent =
-    "PEP " + (sv.pep?"UP":"down") + " · TARGET " + (sv.target?"UP":"down") + " · PDP " + (sv.pdp?"UP":"down");
-  document.getElementById("counts").textContent =
-    "allow " + s.counts.allow + " · step-up " + s.counts.step_up + " · deny " + s.counts.deny;
+  const hb = s.heartbeat.healthy ? `healthy (age ${s.heartbeat.age_seconds ?? 0}s)` : "offline";
+  document.getElementById("tech-services").textContent =
+    `PEP 8000 ${sv.pep ? "up" : "down"}, Target 8001 ${sv.target ? "up" : "down"}, PDP 8181 ${sv.pdp ? "up" : "down"}, AI heartbeat ${hb}`;
 
-  const order = s.users.map(u => u.user_id);
-  s.users.forEach(u => {
-    (history[u.user_id] = history[u.user_id] || []).push(u.risk_score);
-    if (history[u.user_id].length > MAXPTS) history[u.user_id].shift();
-  });
-  Object.keys(history).forEach(u => { if (!order.includes(u)) delete history[u]; });
-
-  document.getElementById("legend").innerHTML = s.users.map((u, i) =>
-    `<span class="lchip"><span class="cdot" style="background:${colorFor(u.user_id, i)}"></span>${u.user_id} <b>${u.risk_score.toFixed(2)}</b></span>`
-  ).join("") || '<span class="small">no users yet</span>';
-
-  const box = document.getElementById("users");
-  if (s.users.length){
-    box.innerHTML = s.users.map((u, i) => {
-      const feats = (u.top_features || []).map(f =>
-        `${f.feature} <b>z=${f.z_score}</b>`).join("<br>") || "—";
-      const c = colorFor(u.user_id, i);
-      return `<div class="card" style="border-left-color:${c}"><div class="row"><span class="user">${u.user_id}</span>` +
-             `<span class="risk" style="color:${riskColor(u.risk_score)}">${u.risk_score.toFixed(2)}</span></div>` +
-             `<div class="bar"><div style="width:${Math.round(u.risk_score*100)}%;background:${c}"></div></div>` +
-             `<div class="feat">${feats}</div></div>`;
-    }).join("");
-  }
-  drawGraph();
-
-  const log = document.getElementById("log");
-  if (s.telemetry.length){
-    log.innerHTML = s.telemetry.slice(-12).map(e => {
-      const d = e.decision || "";
-      const cls = d === "deny" ? "bad" : d === "step_up" ? "warn" : "ok";
-      return `<div class="line">[${fmtTime(e.ts)}] ${e.method} ${e.endpoint} &nbsp;<span class="${cls}">${d.toUpperCase()}</span> &nbsp;user=${e.user_id} &nbsp;status=${e.status}</div>`;
-    }).join("");
+  if (s.results) {
+    const r = s.results;
+    if (r.offline_ml) {
+      const lfpr = r.live_normal ? r.live_normal.live_fpr : "n/a";
+      const fs = r.failsafe_passed == null ? "n/a" : (r.failsafe_passed ? "passed" : "failed");
+      document.getElementById("tech-model").textContent =
+        `F1 ${r.offline_ml.f1}, ROC-AUC ${r.offline_ml.roc_auc}, live false positives ${lfpr}, fail-safe ${fs}`;
+    }
+    if (r.latency) {
+      const atk = r.attacks ? Object.values(r.attacks).map(a => a.mttd_seconds).filter(v => v != null) : [];
+      const det = atk.length ? `${Math.min(...atk).toFixed(2)}\u2013${Math.max(...atk).toFixed(2)} s` : "n/a";
+      document.getElementById("tech-speed").textContent =
+        `policy p50 ${r.latency.policy_p50_ms} ms, end-to-end p50 ${r.latency.total_p50_ms} ms, detection ${det}`;
+    }
   }
 
-  if (s.results){
-    const r = s.results, a = r.attacks || {};
-    const chip = (k, label) => a[k] ? `<span class="chip">${label}: MTTD <b>${a[k].mttd_seconds}s</b> · risk <b>${a[k].final_risk}</b></span>` : "";
-    document.getElementById("results").innerHTML =
-      chip("enumeration","Enumeration") + chip("privilege_escalation","PrivEsc") + chip("slow_drip_scraping","Scraping") +
-      (r.offline_ml ? `<span class="chip">Offline ML: F1 <b>${r.offline_ml.f1}</b> · AUC <b>${r.offline_ml.roc_auc}</b></span>` : "") +
-      (r.failsafe_passed != null ? `<span class="chip">Fail-safe: <b>${r.failsafe_passed ? "PASSED" : "FAILED"}</b></span>` : "");
+  if (s.action && s.action.running) {
+    say("Running " + s.action.label + "\u2026");
   }
-  if (s.action && s.action.running) say("Running: " + s.action.label + " …");
 }
-setInterval(tick, 1000); tick();
-window.addEventListener("resize", drawGraph);
+
+syncTechVisibility();
+setInterval(tick, 1000);
+tick();
 </script>
 </body>
 </html>

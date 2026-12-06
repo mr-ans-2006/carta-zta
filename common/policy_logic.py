@@ -6,27 +6,41 @@ function over the OPA-compatible HTTP interface when the opa binary is absent.
 """
 
 
+import posixpath
+import re
+
+
+def normalize_api_path(path: str) -> str:
+    collapsed = re.sub(r"/+", "/", path or "/")
+    return posixpath.normpath(collapsed)
+
+
 def decide(role: str, method: str, path: str, risk: float, ai_healthy: bool) -> dict:
     method = method.upper()
-    is_public = path.startswith("/api/public")
-    is_admin = path.startswith("/api/admin")
+    path = normalize_api_path(path)
+    is_public = path == "/api/public" or path.startswith("/api/public/")
+    is_admin = path == "/api/admin" or path.startswith("/api/admin/")
+    is_user = path == "/api/user" or path.startswith("/api/user/")
     is_write = method in ("POST", "PUT", "PATCH", "DELETE")
 
     if is_public:
         return {"allow": True, "action": "allow", "reason": "public_route"}
 
+    if not (is_admin or is_user):
+        return {"allow": False, "action": "deny", "reason": "unknown_route_default_deny"}
+
     # RBAC first: admin routes require admin, user routes require user/admin.
     if is_admin and role != "admin":
         return {"allow": False, "action": "deny", "reason": "rbac_admin_required"}
-    if path.startswith("/api/user") and role not in ("user", "admin"):
+    if is_user and role not in ("user", "admin"):
         return {"allow": False, "action": "deny", "reason": "rbac_user_required"}
 
     # Fail-safe baseline when the AI engine is unhealthy: GET allowed for
-    # valid RBAC, every write/admin-mutation denied.
+    # non-admin valid RBAC, every write and admin route denied.
     if not ai_healthy:
-        if method == "GET":
+        if method == "GET" and not is_admin:
             return {"allow": True, "action": "allow", "reason": "failsafe_get_allowed"}
-        return {"allow": False, "action": "deny", "reason": "failsafe_write_denied"}
+        return {"allow": False, "action": "deny", "reason": "failsafe_write_or_admin_denied"}
 
     if risk >= 0.80:
         return {"allow": False, "action": "deny", "reason": "risk_critical_deny_all"}

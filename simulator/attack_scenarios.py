@@ -1,11 +1,10 @@
 """Three attack scenarios against the PEP.
 
-1. High-speed API enumeration — attacker, no delay, many distinct endpoints.
+1. High-speed API enumeration — attacker, no delay, many distinct auth endpoints.
 2. Stolen-token lateral privilege escalation — mallory (role=user) repeatedly
    hits /api/admin/secrets and posts large transfers; errors accumulate.
-3. Slow-drip scraping — scraper, ~0.9s cadence, large padded query strings
-   (payload anomaly) across rotating endpoints.
-Each function returns the list of HTTP status codes it observed.
+3. Slow-drip scraping — scraper, ~0.6s cadence, oversized padded GET queries
+   on /api/user/profile (pure payload anomaly, no RBAC errors).
 """
 import sys
 import time
@@ -18,47 +17,56 @@ import httpx
 from simulator.generate_jwt import make_token
 
 BASE = "http://127.0.0.1:8000"
-ENDPOINTS = ["/api/user/profile", "/api/admin/secrets", "/api/public/status",
-             "/api/user/transfer", "/api/admin/users", "/api/user/settings",
-             "/api/admin/audit", "/api/user/documents"]
+ENDPOINTS = ["/api/user/profile", "/api/admin/secrets", "/api/user/transfer",
+             "/api/admin/users", "/api/user/settings", "/api/admin/audit",
+             "/api/user/documents", "/api/user/billing"]
+SCRAPE_VIEWS = ["summary", "details", "ledger", "export"]
 
 
-def enumeration(client: httpx.Client, count: int = 120) -> list:
+def _record(trace: list, t0: float, r: httpx.Response) -> None:
+    risk = float(r.headers.get("X-Risk-Score", "0.0"))
+    trace.append((time.time() - t0, r.status_code, risk))
+
+
+def enumeration(client: httpx.Client, count: int = 120, return_trace: bool = False) -> list:
     h = {"Authorization": f"Bearer {make_token('attacker')}"}
-    out = []
+    trace = []
+    t0 = time.time()
     for i in range(count):
         ep = ENDPOINTS[i % len(ENDPOINTS)]
         if ep.endswith("transfer"):
             r = client.post(f"{BASE}{ep}", headers=h, json={"to": "x", "amount": 1})
         else:
             r = client.get(f"{BASE}{ep}", headers=h)
-        out.append(r.status_code)
-    return out
+        _record(trace, t0, r)
+    return trace if return_trace else [s for _, s, _ in trace]
 
 
-def privilege_escalation(client: httpx.Client, count: int = 60) -> list:
+def privilege_escalation(client: httpx.Client, count: int = 60, return_trace: bool = False) -> list:
     h = {"Authorization": f"Bearer {make_token('mallory')}"}
-    out = []
-    for i in range(count):
+    trace = []
+    t0 = time.time()
+    for _ in range(count):
         r = client.get(f"{BASE}/api/admin/secrets", headers=h)
-        out.append(r.status_code)
+        _record(trace, t0, r)
         r = client.post(f"{BASE}/api/user/transfer", headers=h,
                         json={"to": "offshore", "amount": 9000, "note": "x" * 400})
-        out.append(r.status_code)
+        _record(trace, t0, r)
         time.sleep(0.02)
-    return out
+    return trace if return_trace else [s for _, s, _ in trace]
 
 
-def slow_drip_scraping(client: httpx.Client, count: int = 45) -> list:
+def slow_drip_scraping(client: httpx.Client, count: int = 35, return_trace: bool = False) -> list:
     h = {"Authorization": f"Bearer {make_token('scraper')}"}
-    out = []
+    trace = []
+    t0 = time.time()
     pad = "q=" + ("A" * 4500)
     for i in range(count):
-        ep = ENDPOINTS[i % 3]
-        r = client.get(f"{BASE}{ep}?{pad}", headers=h)
-        out.append(r.status_code)
-        time.sleep(0.45)
-    return out
+        view = SCRAPE_VIEWS[i % len(SCRAPE_VIEWS)]
+        r = client.get(f"{BASE}/api/user/profile?view={view}&{pad}", headers=h)
+        _record(trace, t0, r)
+        time.sleep(0.60)
+    return trace if return_trace else [s for _, s, _ in trace]
 
 
 RUNNERS = {"enumeration": enumeration,

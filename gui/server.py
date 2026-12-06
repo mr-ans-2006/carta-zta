@@ -16,6 +16,8 @@ Run (inside the project venv):
 then open http://localhost:8080  (or http://<this-PC-IP>:8080 on a phone
 connected to the same WiFi).
 """
+import atexit
+from contextlib import asynccontextmanager
 import json
 import shutil
 import socket
@@ -39,7 +41,13 @@ PAUSE_FLAG = RUNTIME / "ai_pause.flag"
 RESULTS = ROOT / "evaluation" / "results.json"
 GUI_PORT = 8080
 
-app = FastAPI(title="CARTA-ZTA Console")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    yield
+    stop_services()
+
+
+app = FastAPI(title="CARTA-ZTA Console", lifespan=lifespan)
 
 _procs: dict = {}          # name -> subprocess.Popen (services started by the GUI)
 _action: dict = {"proc": None, "label": ""}
@@ -55,8 +63,8 @@ def port_open(port: int) -> bool:
 
 def _spawn(name: str, args: list) -> subprocess.Popen:
     LOGS.mkdir(parents=True, exist_ok=True)
-    log = (LOGS / f"gui_{name}.log").open("w")
-    p = subprocess.Popen(args, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+    with (LOGS / f"gui_{name}.log").open("w") as log:
+        p = subprocess.Popen(args, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
     _procs[name] = p
     return p
 
@@ -110,8 +118,10 @@ def api_state() -> JSONResponse:
             r = json.loads(RESULTS.read_text())
             results = {
                 "offline_ml": r.get("offline_ml"),
+                "live_normal": r.get("live_normal"),
                 "latency": r.get("latency"),
                 "attacks": {k: {"mttd_seconds": v.get("mttd_seconds"),
+                                "mttc_seconds": v.get("mttc_seconds"),
                                 "final_risk": v.get("final_risk")}
                             for k, v in r.get("attacks", {}).items()},
                 "failsafe_passed": (r.get("failsafe") or {}).get("passed"),
@@ -129,7 +139,7 @@ def api_state() -> JSONResponse:
                      "pep": port_open(8000),
                      "started_by_gui": [n for n, p in _procs.items() if p.poll() is None]},
         "users": users,
-        "telemetry": events[-30:],
+        "telemetry": events[-200:],
         "counts": counts,
         "results": results,
         "action": {"running": action_running, "label": _action["label"] if action_running else ""},
@@ -165,8 +175,9 @@ def start_services() -> JSONResponse:
                               "--host", "127.0.0.1", "--port", "8001"])
         started.append("target")
     if not port_open(8000):
+        pep_host = "0.0.0.0" if "--public" in sys.argv else "127.0.0.1"
         _spawn("pep_gateway", [sys.executable, "-m", "uvicorn", "pep_gateway.proxy:app",
-                               "--host", "0.0.0.0", "--port", "8000"])
+                               "--host", pep_host, "--port", "8000"])
         started.append("pep")
     if not any(n == "ai_detector" and p.poll() is None for n, p in _procs.items()):
         _spawn("ai_detector", [sys.executable, "-m", "ai_engine.detector"])
@@ -212,8 +223,8 @@ def traffic(body: TrafficBody) -> JSONResponse:
         return JSONResponse({"ok": False,
                              "message": "PEP (port 8000) is not running. Click Start Services first."})
     LOGS.mkdir(parents=True, exist_ok=True)
-    log = (LOGS / "gui_actions.log").open("a")
-    _action["proc"] = subprocess.Popen(args, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+    with (LOGS / "gui_actions.log").open("a") as log:
+        _action["proc"] = subprocess.Popen(args, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
     _action["label"] = label
     return JSONResponse({"ok": True, "message": f"Started {label}."})
 
@@ -246,8 +257,13 @@ def local_ip() -> str:
         return "127.0.0.1"
 
 
+atexit.register(stop_services)
+
 if __name__ == "__main__":
     import uvicorn
-    print(f"[gui] CARTA-ZTA console on this PC:  http://localhost:{GUI_PORT}")
-    print(f"[gui] On your phone (same WiFi):      http://{local_ip()}:{GUI_PORT}")
-    uvicorn.run(app, host="0.0.0.0", port=GUI_PORT)
+    public = "--public" in sys.argv
+    host = "0.0.0.0" if public else "127.0.0.1"
+    print(f"[gui] CARTA-ZTA console: http://localhost:{GUI_PORT} (bind={host})")
+    if public:
+        print(f"[gui] LAN/phone URL:     http://{local_ip()}:{GUI_PORT}")
+    uvicorn.run(app, host=host, port=GUI_PORT)

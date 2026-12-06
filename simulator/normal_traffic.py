@@ -12,7 +12,7 @@ from simulator.generate_jwt import make_token
 BASE = "http://127.0.0.1:8000"
 
 
-def run(rounds: int = 10, delay: float = 0.25) -> list:
+def run(rounds: int = 10, delay: float = 0.30) -> list:
     results = []
     users = ["alice", "bob", "carol"]
     with httpx.Client(timeout=10, trust_env=False) as c:
@@ -21,7 +21,7 @@ def run(rounds: int = 10, delay: float = 0.25) -> list:
                 h = {"Authorization": f"Bearer {make_token(u)}"}
                 r = c.get(f"{BASE}/api/user/profile", headers=h)
                 results.append(r.status_code)
-                if i % 4 == 0:
+                if i % 4 == 3:
                     r = c.post(f"{BASE}/api/user/transfer", headers=h,
                                json={"to": "bob", "amount": 25.0, "note": "rent"})
                     results.append(r.status_code)

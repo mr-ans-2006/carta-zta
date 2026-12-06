@@ -47,8 +47,8 @@ def wait_http(url: str, timeout: float = 30.0) -> bool:
 
 def start(name: str, args: list, procs: list) -> subprocess.Popen:
     LOGS.mkdir(parents=True, exist_ok=True)
-    log = (LOGS / f"{name}.log").open("w")
-    p = subprocess.Popen(args, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+    with (LOGS / f"{name}.log").open("w") as log:
+        p = subprocess.Popen(args, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
     procs.append((name, p))
     print(f"[runner] started {name} (pid {p.pid}): {' '.join(args)}")
     return p
@@ -106,8 +106,8 @@ def main() -> int:
                               "--port", "8000"], procs)
         if not wait_http("http://127.0.0.1:8001/health"):
             raise RuntimeError("target_app did not become healthy")
-        if not wait_http("http://127.0.0.1:8181/health") and not opa:
-            raise RuntimeError("pdp_fallback did not become healthy")
+        if not wait_http("http://127.0.0.1:8181/health"):
+            raise RuntimeError("pdp did not become healthy")
         if not wait_http("http://127.0.0.1:8000/health"):
             raise RuntimeError("pep_gateway did not become healthy")
         start("ai_detector", [sys.executable, "-m", "ai_engine.detector"], procs)
